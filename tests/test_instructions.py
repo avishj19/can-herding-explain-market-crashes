@@ -75,6 +75,24 @@ def test_tasks_tick_as_they_are_done(app):
     assert not at.exception
 
 
+# Spec (redesign, 29 Nov): each task is also a checkbox the visitor can tick or untick by hand; the count
+# follows the boxes, and a task done by hand-unticked stays unticked until the visitor does it again.
+def test_tasks_can_be_ticked_and_unticked_by_hand(app):
+    at = app()
+    assert [cb.value for cb in at.checkbox if cb.key.startswith("task_")] == [False, False, False]
+    at.checkbox(key="task_2").check().run()
+    assert at.expander[0].label == "Three things to try · 1 of 3 done"
+    at.checkbox(key="task_2").uncheck().run()
+    assert at.expander[0].label == "Three things to try · 0 of 3 done"
+    _group(at, "view").set_value("Model market").run()
+    _group(at, "mm_zoom").set_value("crash").run()          # doing task 1 ticks it by itself
+    assert at.checkbox(key="task_0").value is True
+    at.checkbox(key="task_0").uncheck().run()               # the visitor's click wins
+    assert at.checkbox(key="task_0").value is False
+    assert at.expander[0].label == "Three things to try · 0 of 3 done"
+    assert not at.exception
+
+
 # Spec: the challenge needs another seed AND the herding tail within 0.10 of the S&P 500's.
 def test_challenge_rule():
     import streamlit as st

@@ -332,7 +332,8 @@ def _settings_head():
     with st.sidebar:
         st.markdown("<div class='set-title'>⚙ Settings</div>", unsafe_allow_html=True)
         st.caption("Every option of the Test program that is not on the page itself.")
-        st.markdown("### Market")
+        st.markdown("### 📈 Market")
+        st.caption("Which real market the model is compared with.")
         _picker()
         return st.toggle("Live prices", value=False, key="live",
                          help="Live prices, with 1-day and 7-day charts. On: today's prices from Yahoo "
@@ -356,14 +357,16 @@ def _settings_rest(name):
     Reset everything. Drawn before the chart, whose fragment reads the switches' values."""
     sp_days = c.default_run()["days"]
     with st.sidebar:
-        st.markdown("### Chart")
+        st.markdown("### 🖼 Chart")
+        st.caption("What the price chart marks.")
         st.toggle("Mark big days (beyond 4 sd)", value=True, help=c.HELP["big"] + " (Daily ranges only.)",
                   key="t_big")
         st.toggle("Show the fall from the last peak (drawdown)", value=True, help=c.HELP["dd"], key="t_dd")
         # fixed key and default: a default that changed with the range made Streamlit rebuild
         # the switch (and the chart after it) on every new range
         st.toggle("Log price scale (equal heights = equal % changes)", value=True, key="t_log")
-        st.markdown("### More model settings")
+        st.markdown("### 🧪 More model settings")
+        st.caption("The other two dials, the history's length and which random history.")
         st.slider("Reaction to price trends (a2)", 0.0, 1.0, key="in_a2", step=0.01, format="%.2f",
                   help="How strongly trend chasers react to recent price moves.")
         st.slider("How often trend chasers change mood (v1)", 0.5, 5.0, key="in_v1", step=0.01, format="%.2f",
@@ -379,7 +382,7 @@ def _settings_rest(name):
                   help="On: the model runs as soon as you let go of a slider (about half a second, instantly "
                        "for settings you ran before). Off: change several settings, then press Run model "
                        "(it then appears under the herding slider).")
-        st.markdown("### More")
+        st.markdown("### 🔗 Share or start over")
         link = _share_link(name)
         st.markdown("<p class='muted' style='margin:0 0 .2rem'>Copy a link to this exact view "
                     "(the copy button is at the right of the box):</p>", unsafe_allow_html=True)
@@ -986,6 +989,37 @@ def _run_log_table():
     return pd.DataFrame(out)
 
 
+def _restore(prm):
+    """Go back to a run from the history log: put its settings in the controls (the run follows, as
+    for a slider; a run made before comes back at once from the cache)."""
+    for k, p in SLIDERS:
+        st.session_state[k] = prm[p]
+
+
+def _run_cards(market_tail, market):
+    """The history log as cards, newest first: each run's herding strength, seed and length, and its
+    trader mixes' tail exponents. The run whose herding tail is closest to the market's is marked."""
+    ss = st.session_state
+    herd = [tl.get("herding") if prm["a1"] != 0 else None for _, prm, tl in ss.log]
+    gaps = [abs(t - market_tail) if t is not None else np.inf for t in herd]
+    best = int(np.argmin(gaps)) if len(gaps) > 1 and np.isfinite(min(gaps)) else None   # "closest" needs two runs
+    cols = st.columns(4)
+    for i, ((t, prm, tl), h) in enumerate(zip(ss.log[:8], herd)):
+        shown = prm == ss.run
+        with cols[i % 4].container(border=True, key=f"runcard_{i}"):
+            badge = f"<span class='rc-best'>CLOSEST TO {market.upper()}</span>" if i == best else ""
+            st.markdown(f"<div class='rc-top'><span>RUN {len(ss.log) - i} · {t}</span>{badge}</div>"
+                        f"<div class='rc-a1'>{prm['a1']:.2f}</div>"
+                        f"<div class='rc-row'><span>herding tail</span><b>{'—' if h is None else f'{h:.2f}'}</b></div>"
+                        f"<div class='rc-row'><span>{market} tail</span><b>{market_tail:.2f}</b></div>"
+                        f"<div class='rc-row'><span>seed · days</span><b>{prm['seed']} · {prm['days']:,}</b></div>",
+                        unsafe_allow_html=True)
+            st.button("Shown now" if shown else "↺ Go back", key=f"restore_{i}", on_click=_restore, args=(prm,),
+                      disabled=shown, width="stretch")
+    if len(ss.log) > 8:
+        st.caption(f"The newest 8 of {len(ss.log)} runs; the table below has them all.")
+
+
 def _run_log_view(df):
     """The run log as shown: tail exponents with 2 decimals and "—" where there is none (a history
     that ran away, or trend chasers who herd at a1 = 0); the numbers underneath stay numbers."""
@@ -1093,10 +1127,6 @@ def _model_panel(name, s, sums, a1):
                                   "only near the edge between the two.")
         st.markdown("<div class='preset-notes'>" + "".join(
             f"<div><b>{n}</b> {_preset_note(n)}</div>" for n in PRESETS) + "</div>", unsafe_allow_html=True)
-        st.slider("Herding strength (a1)", 0.0, 2.0, key="in_a1", step=0.01, format="%.2f",
-                  help="How strongly trend chasers copy the crowd's mood.")
-        st.markdown("<div class='a1-scale'><span>runs away</span><span>wilder</span><span>calmer</span></div>",
-                    unsafe_allow_html=True)
         if not ss.auto_run:         # with Run automatically on (Settings), a button would only repeat a run
             if st.button("Run model", type="primary", width="stretch"):
                 _run(_control_values())
@@ -1113,6 +1143,36 @@ def _model_panel(name, s, sums, a1):
         _scorecard(name, s, sums, a1)
         st.caption("Reaction to price trends, mood changes, length, seed, other markets and the share link "
                    "are in ⚙ Settings (the sidebar; the » button at the top left when it is closed).")
+
+
+def a1_zone(a1, fit):
+    """Where a herding strength sits, in words for the slider strip: at or below EDGE_A1 half or more of
+    the saved histories run away; within 0.05 of the S&P 500 fit is the best fit; below it, wilder;
+    above it, calmer (the saved sweep, Story step 7)."""
+    if a1 <= EDGE_A1:
+        return "RUNS AWAY"
+    if abs(a1 - fit) <= 0.05:
+        return "BEST FIT"
+    return "WILDER" if a1 < fit else "CALMER"
+
+
+def _herding_strip():
+    """The herding slider, wide and above the chart (redesign: the one control everyone should touch).
+    Its zones are drawn on the track; the marks under it show where the price runs away, the S&P 500 fit
+    and the calm side."""
+    ss = st.session_state
+    fit = float(c.fitted()[0]["a1"])
+    zone = a1_zone(float(ss.in_a1), fit)
+    with st.container(key="herd_strip"):
+        st.markdown(f"<div class='hs-head'><span class='hs-l'>HERDING STRENGTH</span>"
+                    f"<span class='hs-v'>{float(ss.in_a1):.2f}</span><span class='hs-z hs-{zone.split()[0].lower()}'>{zone}</span>"
+                    f"<span class='hs-hint'>drag, or click and use ← →</span></div>", unsafe_allow_html=True)
+        st.slider("Herding strength (a1)", 0.0, 2.0, key="in_a1", step=0.01, format="%.2f",
+                  label_visibility="collapsed", help="How strongly trend chasers copy the crowd's mood.")
+        marks = [(EDGE_A1 / 2, "runs away"), (fit, f"★ fit {fit:.2f}"), ((fit + 2.0) / 2, "calmer")]
+        st.markdown("<div class='a1-scale'>" + "".join(
+            f"<span style='left:{m / 2 * 100:.1f}%'>{t}</span>" for m, t in marks) + "</div>",
+            unsafe_allow_html=True)
 
 
 def _dial_panel(name, s, sums, a1):
@@ -1153,13 +1213,20 @@ def _tasks(box, done, spx_tail):
         f"Then move **Herding strength** until the model's tail exponent is within {CHALLENGE_GAP} of the S&P 500's "
         f"{spx_tail:.2f}. Is the fitted value still the answer?",
     ]
-    n = sum(done)
+    # each task is a checkbox: it ticks itself the moment the visitor does the task, and the visitor can
+    # also tick or untick it by hand (their click wins until they do the task again)
+    ss = st.session_state
+    for i, ok in enumerate(done):
+        if f"task_{i}" not in ss or (ok and not ss.get(f"task_seen_{i}")):
+            ss[f"task_{i}"] = bool(ok)
+        ss[f"task_seen_{i}"] = bool(ok)
+    n = sum(bool(ss[f"task_{i}"]) for i in range(len(items)))
     with box.container(key="tasks"):
         with st.expander(f"Three things to try · {n} of 3 done", expanded=n < 3, icon=":material/checklist:"):
             if n:                      # an empty bar only left a gap; the count above says 0 of 3
                 st.progress(n / 3)
-            for ok, text in zip(done, items):
-                st.markdown(("✅ ~~" if ok else "⬜ ") + text + ("~~" if ok else ""))
+            for i, text in enumerate(items):
+                st.checkbox(text, key=f"task_{i}")
             if n == 3:
                 st.success(f"All three done. The Checks page has the same questions answered over "
                            f"{len(c.numbers()['recipe']['seeds'])} simulated histories.")
@@ -1200,8 +1267,46 @@ def _style():
         font-weight: 600}}
     .preset-notes {{font-size: .74rem; color: {muted}; line-height: 1.4; margin: -.2rem 0 .5rem}}
     .preset-notes b {{color: {text2}; font-family: {c.MONO}; font-weight: 600; margin-right: 4px}}
-    .a1-scale {{display: flex; justify-content: space-between; font-family: {c.MONO}; font-size: .72rem;
-        color: {muted}; margin: -.6rem 0 .5rem}}
+    /* the herding strip: a wide slider above the chart, easy to grab (redesign, 28 Nov). The track is
+       colored by what happens there: trend-chaser orange where the price runs away, amber near the fit,
+       value-trader blue on the calm side (never green or red: those mean gains and losses) */
+    .st-key-herd_strip {{border: 1px solid {line}; background: {panel}; padding: 10px 16px 4px; border-radius: 6px;
+        margin-bottom: 10px}}
+    .hs-head {{display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap}}
+    .hs-l {{font-family: {c.MONO}; font-size: .78rem; font-weight: 700; letter-spacing: .1em; color: {a}}}
+    .hs-v {{font-family: {c.MONO}; font-size: 1.5rem; font-weight: 700; color: {real}}}
+    .hs-z {{font-family: {c.MONO}; font-size: .78rem; font-weight: 700; letter-spacing: .08em; padding: 1px 8px;
+        border-radius: 4px; background: rgba(255,160,40,.14); color: {a}}}
+    .hs-z.hs-runs {{background: rgba(230,106,31,.16); color: {p['MIXC']['chartists']}}}
+    .hs-z.hs-calmer {{background: rgba(61,155,224,.16); color: {p['MIXC']['fundamentalists']}}}
+    .hs-hint {{margin-left: auto; font-size: .78rem; color: {muted}}}
+    .st-key-in_a1 [role="group"] > div {{height: 34px}}
+    .st-key-in_a1 [role="group"] > div > div:first-child {{height: 10px !important; border-radius: 5px;
+        background: linear-gradient(90deg, {p['MIXC']['chartists']} 0%, {p['MIXC']['chartists']} 38%, {a} 48%, {a} 58%, {p['MIXC']['fundamentalists']} 72%, {p['MIXC']['fundamentalists']} 100%) !important;
+        opacity: .85}}
+    .st-key-in_a1 [role="group"] > div > div[style*="translate"] {{width: 26px !important; height: 26px !important;
+        border-radius: 50% !important; background: #fff !important; border: 3px solid {a} !important;
+        box-shadow: 0 2px 10px rgba(0,0,0,.6); cursor: grab; transition: box-shadow .14s, transform .14s}}
+    .st-key-in_a1 [role="group"] > div > div[style*="translate"]:hover {{box-shadow: 0 0 0 9px rgba(255,160,40,.16), 0 2px 10px rgba(0,0,0,.6)}}
+    .st-key-in_a1 [role="group"] > div > div[style*="translate"]:active {{cursor: grabbing;
+        box-shadow: 0 0 0 13px rgba(255,160,40,.22), 0 2px 10px rgba(0,0,0,.6)}}
+    .st-key-in_a1 [data-testid="stSliderThumbValue"] p {{font-family: {c.MONO}; font-weight: 700; color: #000 !important;
+        background: {a}; padding: 1px 7px; border-radius: 4px}}
+    .st-key-in_a1 [data-testid="stSliderThumbValue"] {{opacity: 0; transition: opacity .14s}}
+    .st-key-in_a1 [role="group"] > div > div[style*="translate"]:is(:hover, :active, :focus-within) [data-testid="stSliderThumbValue"] {{opacity: 1}}
+    .st-key-in_a1 [data-testid="stSliderTickBar"] {{display: none}}
+    .a1-scale {{position: relative; height: 1.4rem; font-family: {c.MONO}; font-size: .78rem; color: {muted};
+        margin: -.2rem 0 .3rem}}
+    .a1-scale span {{position: absolute; transform: translateX(-50%); white-space: nowrap}}
+    /* the history log's cards */
+    [class*="st-key-runcard_"] {{border-radius: 6px !important; transition: transform .14s, border-color .14s}}
+    [class*="st-key-runcard_"]:hover {{transform: translateY(-2px); border-color: {a} !important}}
+    .rc-top {{display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-family: {c.MONO};
+        font-size: .78rem; color: {muted}}}
+    .rc-best {{background: {a}; color: #000; font-weight: 700; padding: 0 5px; border-radius: 3px}}
+    .rc-a1 {{font-family: {c.MONO}; font-size: 1.4rem; font-weight: 700; color: {p['MIXC']['herding']}}}
+    .rc-row {{display: flex; justify-content: space-between; font-size: .82rem; color: {text2}}}
+    .rc-row b {{font-family: {c.MONO}; color: {real}; font-weight: 500}}
     .st-key-insight p {{color: {text2}; font-size: .92rem; border-top: 1px dashed {line}; padding-top: .45rem}}
     .st-key-insight p::before {{content: "IN ONE LINE ▸  "; font-family: {c.MONO}; font-size: .74rem;
         font-weight: 700; letter-spacing: .05em; color: {muted}}}
@@ -1247,6 +1352,7 @@ def page():
     with right:                 # first in the code: a run made here reruns before the chart is drawn
         _model_panel(name, s, sums, a1)
     with main:
+        _herding_strip()
         if fetch is None:
             st.markdown(_quote_html(name, close, source, spot), unsafe_allow_html=True)
         else:
@@ -1293,8 +1399,10 @@ def page():
         if not ss.log:
             st.caption("Move the herding slider (or pick a preset): each simulated history you run is added here.")
         else:
+            _run_cards(s["tail"], ex.display_name(name))
             num = st.column_config.NumberColumn
-            st.dataframe(_run_log_view(_run_log_table()), hide_index=True, width="stretch",
+            with st.expander("The same runs as a table", icon=":material/table:"):
+                st.dataframe(_run_log_view(_run_log_table()), hide_index=True, width="stretch",
                          column_config={**{c.MIX[m][0]: num(f"{c.MIX[m][0]}: tail exponent",
                                                             help="Tail exponent of this trader mix's history. A dash: it "
                                                                  "ran away, or (Trend chasers who herd at herding strength 0) it "
@@ -1303,6 +1411,7 @@ def page():
                                         "Herding strength (a1)": num(format="%.2f"),
                                         "Reaction to price trends (a2)": num(format="%.2f"),
                                         "Mood changes (v1)": num(format="%.2f"), "Days": num(format="%d")})
+            st.caption("Click ↺ on a card to go back to that run.")
     with tabs[3]:
         _dial_panel(name, s, sums, a1)
 
