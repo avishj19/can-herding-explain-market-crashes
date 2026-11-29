@@ -45,6 +45,30 @@ review's 7 fixes. Live site: https://herding-crashes.streamlit.app (sleeps when 
 5. TODO: commits, one per step, messages in Avish's own words (rule 5; ask Avish). Then push.
 
 ## Open, for Avish
-- Journal file journal/1769bda2-....jsonl is 95 MB; GitHub refuses files over 100 MB -> Git LFS for journal/*.jsonl.
+- Journal size: journal/1769bda2-....jsonl is 95 MiB, under GitHub's 100 MiB limit, and that session ended (28 Nov 08:46), so it no longer grows. Do NOT change the hook (.claude/hooks/save_journal.py is the course's own journal setup, which graders read) and do not resume session 1769bda2. If a log nears 100 MiB, ask the course staff.
 - Motion and ⌘K search: held back by the Dec 1 rule.
 - Before Dec 3 (rule 9): explain herding/model.py, stats.hill_alpha and every proposal check out loud.
+
+## 28 Nov, late: terminal-style mock-up (rule 6 overridden for the UI redesign only: "3-4 days, want to see the look first")
+- docs/redesign/terminal.html (data: data.js + board.js from make_board.py; open via the `redesign-mockup` launch entry, then /terminal.html). Navy/amber style after
+  superdesign.dev "Ledger Equities Desk". Start page cut from ~2,000 words to ~130 visible (detail in click-to-open
+  sections and hover definitions). NOT approved yet; no site code changed.
+- Postponed by Avish (rule 9: bring back at the next natural stop): the seed 1025 guess (crash or overshoot?).
+- Still to agree: README pictures, the test/stress run, commits of the 92 uncommitted files.
+- Round 2 (same night): market board + Dow biggest-days headlines on top, "saved data" text removed, scroll animations,
+  full-width snapping herding slider, Settings drawer (S key), History log as cards with compare. Avish: "I like it a lot".
+- Round 3: Story rebuilt in the 27 Nov mock-up's layout (stepper, one number per step, guess gate, live crowd in step 3,
+  typewriter titles, confetti); Start: jump-to-crash, hover a trader, spotlight; Checks: playable chart per check +
+  DATA table + CSV (numbers from web/numbers.json via make_board.py).
+
+## 29 Nov: terminal redesign built into the real site (Avish approved the mock-up; reason: user first, demo-friendly)
+- Every page: market board (explore.market_board, tested) + headline strip of the Dow's biggest days (common.board_html);
+  "Saved data" text removed.
+- Start: short hero + chips + crowd with "Jump to the crash"; evidence table (S&P vs herding vs value-only, medians of
+  40); waits; how it works; the rest behind "Learn more" expanders. Crowd code moved to web/crowd.py (in SITE_MODULES).
+- Story: one short line per step, details under "More detail"; live crowd in step 3; typing title, count-up, confetti.
+- Test program: wide herding strip above the chart (styled st.slider, zones on the track); history log as cards with
+  "Go back"; Settings groups with one-line hints; "Three things to try" are checkboxes (auto-tick + by hand; tested).
+- Checks: "Pick a history" on checks 2 and 3, fall-size slider on check 4, "See the data" + CSV on every check.
+- Stress test: fixed its All-markets table pick (the new data tables also have a tail column). 0 failures.
+- NOT committed. Avish writes the commit message(s) (rule 5). Not pushed.

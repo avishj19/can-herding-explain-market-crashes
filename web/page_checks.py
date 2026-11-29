@@ -45,12 +45,32 @@ def _ant_words(eps, th):
     return "split about evenly"
 
 
-def _dots(seeds, values, color, band, ref=None, ref_label="", ytitle=""):
+def see_data(key, rows, filename):
+    """The numbers behind a check's chart, one click away, and the same table as a CSV file to download
+    (built here from the rows shown; nothing is fetched)."""
+    with st.expander("See the data", icon=":material/table:"):
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", height=min(320, 38 + 35 * len(rows)))
+        st.download_button("Download as CSV", pd.DataFrame(rows).to_csv(index=False), file_name=filename,
+                           mime="text/csv", key=f"csv_{key}", icon=":material/download:")
+
+
+def pick_history(key, seeds):
+    """A slider over the held-out histories (by seed number); returns the index picked."""
+    return st.select_slider("Pick a history to highlight it", options=list(range(len(seeds))),
+                            format_func=lambda i: f"history {seeds[i]}", key=key)
+
+
+def _dots(seeds, values, color, band, ref=None, ref_label="", ytitle="", hi=None):
+    """One dot per history, the rule's band shaded, the median as a line; hi: the index of a history to
+    highlight (bigger and outlined)."""
     fig = go.Figure()
     fig.add_hrect(y0=band[0], y1=band[1], fillcolor=c.OK_FILL, line_width=0, layer="below")
     fig.add_scatter(x=seeds, y=values, mode="markers", marker=dict(size=8, color=color), name="One history",
                     hovertemplate="seed %{x}: %{y:.3f}<extra></extra>")
     fig.add_hline(y=ex.spread(values)["median"], line=dict(color=color, width=1.5))   # the median (stated beside the chart)
+    if hi is not None:
+        fig.add_scatter(x=[seeds[hi]], y=[values[hi]], mode="markers", name="Picked", hoverinfo="skip",
+                        marker=dict(size=16, color=color, line=dict(color=c.REAL, width=2.5)))
     if ref is not None:
         fig.add_hline(y=ref, line=dict(color=c.REAL, width=1.5, dash="dash"), annotation_text=ref_label,
                       annotation_position="top left", annotation_font=dict(size=11, color=c.REAL))
@@ -125,12 +145,9 @@ def page():
     seeds = rec["seeds"]
 
     st.title("Checks", anchor=False)
-    c.lead(f"Each check below says in one sentence what it tests, then gives its rule and the numbers. The "
-           f"model numbers come from {len(seeds)} simulated histories of {rec['days']:,} days each. Each "
-           f"history is picked by a number called a seed; these {len(seeds)} were never used to fit the "
-           f"settings. They are the same histories as the project's figures. The checks follow the proposal's "
-           f"order: Kirman's ants first, then the market model. The other tabs go beyond the proposal, compare "
-           f"every saved market, and show the project's figures.")
+    c.lead(f"The proposal's checks, in its order. Model numbers: {len(seeds)} simulated histories of "
+           f"{rec['days']:,} days, each picked by a number called a seed that was never used to fit the settings. "
+           f"Play with each check; “See the data” under it shows the numbers.")
     spx_r = c.saved_asset("S&P 500")[1].values
     rows = ex.crash_table(nums, spx_r)
     cc = ex.crash_check(nums, spx_r)
@@ -185,6 +202,8 @@ def page():
             fig.update_xaxes(title="Ants at source A", row=2, col=1)
             fig.update_yaxes(title="Share of time", row=2, col=1)
             c.show(fig, key="c3")
+            see_data("ants", [{"Ants at source A": i, "Simulated share of time": float(a), "Kirman's exact answer": float(b)}
+                              for i, (a, b) in enumerate(zip(sim, exact))], f"kirman_ants_eps_{eps}.csv")
         st.divider()
 
         # 1 ------------------------------------------------------------------
@@ -204,9 +223,15 @@ def page():
             st.markdown(f"Median **{ex.spread(k)['median']:+.3f}**; farthest from 0: **{res['worst']:+.3f}**. "
                         f"The check {c.verdict(res['passed'])}.", unsafe_allow_html=True)
         with right:
-            fig = _dots(seeds, k, c.MIX["fundamentalists"][2], (-res["tol"], res["tol"]), ytitle="Excess kurtosis (0 = bell curve)")
+            i = pick_history("pick_c1", seeds)
+            st.markdown(f"History {seeds[i]}: excess kurtosis **{k[i]:+.3f}**, "
+                        f"{c.verdict(abs(k[i]) <= res['tol'])} (within ±{res['tol']:.3f}).", unsafe_allow_html=True)
+            fig = _dots(seeds, k, c.MIX["fundamentalists"][2], (-res["tol"], res["tol"]),
+                        ytitle="Excess kurtosis (0 = bell curve)", hi=i)
             fig.update_yaxes(range=[-1.6 * res["tol"], 1.6 * res["tol"]])
             c.show(fig, key="c1")
+            see_data("c1", [{"History (seed)": sd, "Excess kurtosis": float(v), f"Within ±{res['tol']:.3f}": abs(v) <= res["tol"]}
+                            for sd, v in zip(seeds, k)], "check2_no_trend_chasers.csv")
         st.divider()
 
         # 2 ------------------------------------------------------------------
@@ -247,11 +272,17 @@ def page():
             if tres["left_out"]:
                 st.caption(f"{tres['left_out']} simulated histories ran away and are left out.")
         with right:
-            fig = _dots([s for s, t in zip(seeds, tails) if t is not None], [t for t in tails if t is not None],
-                        c.MIX["herding"][2], ex.PROPOSAL_TAIL,
-                        ref=spx["tail"], ref_label="S&P 500", ytitle="Tail exponent")
+            ok_seeds = [sd for sd, t in zip(seeds, tails) if t is not None]
+            ok_tails = [t for t in tails if t is not None]
+            i = pick_history("pick_c2", ok_seeds)
+            st.markdown(f"History {ok_seeds[i]}: tail exponent **{ok_tails[i]:.2f}**, "
+                        f"{'inside' if lo <= ok_tails[i] <= hi else 'outside'} the proposal's {lo} to {hi}.")
+            fig = _dots(ok_seeds, ok_tails, c.MIX["herding"][2], ex.PROPOSAL_TAIL,
+                        ref=spx["tail"], ref_label="S&P 500", ytitle="Tail exponent", hi=i)
             fig.update_yaxes(range=[2.2, 4.2])
             c.show(fig, key="c2")
+            see_data("c2", [{"History (seed)": sd, "Tail exponent": t, f"In {lo} to {hi}": t is not None and lo <= t <= hi}
+                            for sd, t in zip(seeds, tails)], "check3_tail_exponent.csv")
         st.divider()
 
         # crashes ------------------------------------------------------------
@@ -292,6 +323,18 @@ def page():
                             "1 ÷ (chance of such a fall on one day × 252).")
         with right:
             c.show(_crash_chart(rows, cc), key="c_crash")
+            size = st.select_slider("Pick a fall size: how long to wait for one?", options=[r["size"] for r in rows],
+                                    value=cc["size"], format_func=lambda v: f"{v} sd", key="pick_size")
+            row = next(r for r in rows if r["size"] == size)
+            # a stats row, not st.metric: metrics cut long waits like "6.4 × 10¹² years" short
+            c.stats_row([(f"Bell curve: one {size}-sd fall every", _years(row["bell"]), None, None),
+                         ("S&P 500", _years(row["sp500"]), None, f"Seen {row['sp500_count']} times since 1950."),
+                         ("Herding model", _years(row["model"]), None,
+                          f"Seen {row['model_count']} times in {row['histories']} of {row['of']} histories.")])
+            see_data("c4", [{"Fall (sd)": r["size"], "Bell curve (years)": r["bell"], "S&P 500 (years)": r["sp500"],
+                             "Model (years)": r["model"], "S&P 500 count": r["sp500_count"], "Model count": r["model_count"],
+                             "Histories with one": f"{r['histories']} of {r['of']}"} for r in rows],
+                     "check4_crashes.csv")
         st.divider()
 
         # 4 ------------------------------------------------------------------
@@ -315,6 +358,10 @@ def page():
                                                    "of the middle 90% of them (5th to 95th percentile)."),
             "S&P 500": st.column_config.TextColumn("S&P 500", help="The S&P 500 since 1950, measured the same way.")})
         st.markdown("\n".join(f"- **{label[m][0]}:** {c.HELP[m]}" for m in t.index if m in c.HELP))
+        h = nums["checks"]["herding"]
+        see_data("c5", [{"History (seed)": sd, "Tail exponent": h["tail"][j], "Excess kurtosis": h["kurtosis"][j],
+                         "Memory of wild days": h["memory"][j], "Worst day (sd)": h["worst"][j]}
+                        for j, sd in enumerate(seeds)], "check5_big_days_and_bursts.csv")
         hk = t.loc["kurtosis", "median"]
         k_wo = ex.kurtosis_without_worst(spx_r)                       # the S&P without Black Monday
         wo = ex.spread(nums["checks"]["herding"]["kurtosis_wo_worst"])  # each history without its own worst fall

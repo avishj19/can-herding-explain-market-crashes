@@ -161,7 +161,9 @@ def test_story_defines_sd_and_names_groups(open_page):
 def test_checks_rules_have_plain_openers_and_expanders(open_page):
     at = open_page("web/page_checks.py")
     text = _text(at)
-    assert [e.label for e in at.expander] == ["How the rule is computed"] * 4 + ["How the rules and the formula work"]   # + crashes, checklist (Nov 2026)
+    labels = [e.label for e in at.expander]
+    assert [x for x in labels if x != "See the data"] == ["How the rule is computed"] * 4 + ["How the rules and the formula work"]   # + crashes, checklist (Nov 2026)
+    assert labels.count("See the data") == 5          # every check's numbers, one click away (redesign, 29 Nov)
     outside = "\n".join(m.value for m in at.markdown if not any(m.value == x.value for e in at.expander
                                                                    for x in e.markdown))
     assert "√(24/n)" not in outside and "total variation" not in outside.lower()
@@ -176,7 +178,7 @@ def test_checks_rules_have_plain_openers_and_expanders(open_page):
 
 def test_checks_table_has_column_help(open_page):
     at = open_page("web/page_checks.py")
-    df = at.dataframe[0]
+    df = next(d for d in at.dataframe if "Measure" in d.value.columns)   # check 5's table, not a "See the data" one
     cols = json.loads(df.proto.columns) if df.proto.columns else {}
     assert any("help" in v for v in cols.values()), cols
 

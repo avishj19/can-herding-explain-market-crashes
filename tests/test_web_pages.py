@@ -509,7 +509,7 @@ def test_checks_numbers_match_the_saved_histories(open_page):
     med = np.median(tails)
     assert f"Model median **{med:.2f}** (range {min(tails):.2f} to {max(tails):.2f})" in text
     assert ("passes" if 2.5 <= med <= 3.5 else "does not pass") in text.split("Model median")[1].split("\n")[0]
-    table = [d.value for d in at.dataframe][0]
+    table = next(d.value for d in at.dataframe if "Measure" in d.value.columns)   # check 5 ("See the data" tables are per history)
     v = [x for x in NUMBERS["checks"]["herding"]["memory"] if x is not None]
     lo, hi = np.percentile(v, [5, 95])
     assert f"{np.median(v):.2f} ({lo:.2f} to {hi:.2f})" in table.to_string()

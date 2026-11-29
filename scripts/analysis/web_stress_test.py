@@ -357,10 +357,13 @@ def part_e(at):
         100 * ex.max_drawdown(ex.log_returns(spx_close).values), 0.05)
 
     at.switch_page("web/page_checks.py").run()          # All markets: a tab of Checks since the redesign
-    shown = next(d.value for d in at.dataframe if "Tail exponent" in getattr(d.value, "columns", []))
     table = ex.market_table()
+    # the All markets table: one row per market (the checks' "See the data" tables also have a tail column,
+    # one row per simulated history, so the column name alone is not enough)
+    shown = next(d.value for d in at.dataframe if "Tail exponent" in getattr(d.value, "columns", [])
+                 and "History (seed)" not in d.value.columns and len(d.value) == len(table))
     diff = max(abs(float(a) - float(b_)) for a, b_ in zip(shown["Tail exponent"], table["tail"]))
-    row("Compare", "largest tail difference over 26 markets", diff, 0.0, 1e-12)
+    row("Compare", f"largest tail difference over {len(table)} markets", diff, 0.0, 1e-12)
 
     part_e_findings(at, row, nums, spx, herd_tails, fund_k, gone)
 
