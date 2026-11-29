@@ -6,6 +6,7 @@ buttons, a clickable step list and a progress bar; the current step is st.sessio
 (web/numbers.json); nothing is typed in by hand. Wording follows docs/redesign/WORDING.md.
 """
 import math
+import re
 
 import numpy as np
 import plotly.graph_objects as go
@@ -15,6 +16,7 @@ from plotly.subplots import make_subplots
 from herding import explore as ex
 from herding import kirman
 from web import common as c
+from web.crowd import crowd
 
 # step 7's question: each answer and what the saved sweep says about it
 GUESSES = {
@@ -97,11 +99,69 @@ def story_css():
     ul.story-verdict li {{display: grid; grid-template-columns: 2rem 1fr; padding: .55rem .8rem; background: {panel};
         border: 1px solid {line}; line-height: 1.55}}
     ul.story-verdict li .m {{font-family: {mono}; font-weight: 700; color: {a}}}
+    .story-short {{font-size: 1.1rem; color: {p['REAL']}; line-height: 1.55; margin: .3rem 0 .5rem}}
     @media (prefers-reduced-motion: no-preference) {{
+        /* the step's title types itself in, left to right */
+        .st-key-story_card h2 {{animation: story-type .8s steps(36) both}}
+        @keyframes story-type {{from {{clip-path: inset(0 100% 0 0)}} to {{clip-path: inset(0 0 0 0)}}}}
+        /* the verdict's lines come in one after another */
+        ul.story-verdict li {{animation: story-in .4s ease-out both}}
+        ul.story-verdict li:nth-child(2) {{animation-delay: .15s}} ul.story-verdict li:nth-child(3) {{animation-delay: .3s}}
+        ul.story-verdict li:nth-child(4) {{animation-delay: .45s}} ul.story-verdict li:nth-child(5) {{animation-delay: .6s}}
+        ul.story-verdict li:nth-child(6) {{animation-delay: .75s}}
         .st-key-story_card {{animation: story-in .25s ease-out}}
         @keyframes story-in {{from {{opacity: 0; transform: translateY(6px)}} to {{opacity: 1; transform: none}}}}
     }}
     </style>"""
+
+
+# the big number counts up from 0 (once per number shown; never for reduced motion), and confetti() rains
+# a short burst over the page. Both are small scripts in the page; they change nothing but the drawing.
+COUNT_UP = """<script>
+(function () {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  function run() {
+    document.querySelectorAll(".story-num .n").forEach(el => {
+      if (el.dataset.done === el.textContent) return;
+      const m = el.textContent.match(/^([0-9][0-9,]*(?:[.][0-9]+)?)(.*)$/);
+      if (!m) { el.dataset.done = el.textContent; return; }
+      const end = parseFloat(m[1].replace(/,/g, "")), dec = (m[1].split(".")[1] || "").length, rest = m[2];
+      const fmt = v => v.toLocaleString("en-US", {minimumFractionDigits: dec, maximumFractionDigits: dec});
+      const t0 = performance.now(), final = el.textContent;
+      el.dataset.done = final;
+      (function f(t) { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = k < 1 ? fmt(end * e) + rest : final; el.dataset.done = el.textContent;
+        if (k < 1) requestAnimationFrame(f); })(t0);
+    });
+  }
+  setTimeout(run, 60); setTimeout(run, 400);
+})();
+</script>"""
+
+CONFETTI = """<script>
+(function () {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas"), d = window.devicePixelRatio || 1;
+  cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999";
+  cv.width = innerWidth * d; cv.height = innerHeight * d; document.body.appendChild(cv);
+  const g = cv.getContext("2d"); g.scale(d, d);
+  const cols = ["#FFA028", "#F2A7DA", "#3D9BE0", "#F2F4F8", "#E66A1F"];
+  const P = Array.from({length: 120}, () => ({x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - .5) * 12,
+    vy: -Math.random() * 10 - 3, r: Math.random() * 6, c: cols[Math.floor(Math.random() * 5)], s: 3 + Math.random() * 4}));
+  let t = 0;
+  (function f() { g.clearRect(0, 0, innerWidth, innerHeight);
+    P.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += .1; g.save(); g.translate(p.x, p.y);
+      g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 1.6); g.restore(); });
+    if (++t < 110) requestAnimationFrame(f); else cv.remove(); })();
+})();
+</script>"""
+
+
+def confetti(key):
+    """A burst of confetti, once per visit for each key (a right guess, reaching the verdict)."""
+    if not st.session_state.get(f"confetti_{key}"):
+        st.session_state[f"confetti_{key}"] = True
+        st.html(CONFETTI, unsafe_allow_javascript=True)
 
 
 def bignum(number, words):
@@ -110,27 +170,14 @@ def bignum(number, words):
                 unsafe_allow_html=True)
 
 
+def more_line(text):
+    """The step's one short line, shown first; the longer explanation sits under 'More detail'."""
+    html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    st.markdown(f"<p class='story-short'>{html}</p>", unsafe_allow_html=True)
+
+
 def notice(text):
     st.markdown(f"<div class='story-note'>{text}</div>", unsafe_allow_html=True)
-
-
-def kinds_picture():
-    """Step 3's picture: the three kinds of trader as rows of dots (blue = value traders; the trend
-    chasers' orange, filled = optimists, hollow = pessimists, so the picture does not rely on red and green)."""
-    fund, chart = c.MIX["fundamentalists"][2], c.MIX["chartists"][2]
-
-    def dots(fill, stroke):
-        return "".join(f"<circle cx='{8 + (i % 9) * 13}' cy='{12 + (i // 9) * 18}' r='4.5' fill='{fill}' "
-                       f"stroke='{stroke}' stroke-width='1.5'/>" for i in range(18))
-    rows = [("Value traders", "Economists call them fundamentalists. They buy when the price is below the true "
-                              "value and sell when it is above. They pull the price back.", dots(fund, fund)),
-            ("Optimists", "Trend chasers (economists call them chartists) who expect a rise, so they buy. "
-                          "They copy the crowd's mood.", dots(chart, chart)),
-            ("Pessimists", "Trend chasers who expect a fall, so they sell. They copy the crowd's mood too.",
-             dots("none", chart))]
-    html = "".join(f"<div class='story-kind'><svg viewBox='0 0 120 46' aria-hidden='true'>{d}</svg>"
-                   f"<div><b>{name}</b><span>{text}</span></div></div>" for name, text, d in rows)
-    st.markdown(f"<div class='story-kinds'>{html}</div>", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------------- the eight steps
@@ -139,17 +186,19 @@ def step_puzzle(ctx):
     years = ex.bell_crash_years(20)
     left, right = st.columns([1, 1.4], gap="large")
     with left:
-        st.markdown("A **standard deviation** (sd) is the usual size of a day's move. A 4-sd day moves four times "
-                    "as much as usual. A **big day** is a day that moves more than 4 sd.")
-        st.markdown(f"If daily moves followed a **bell curve**, big days would almost never come. Since 1950 the "
-                    f"S&P 500 (the 500 biggest US companies' stocks) has had **{spx['big_days']} big days**. A bell "
-                    f"curve expects about **{spx['bell_big_days']:.1f}** in the same {spx['days']:,} days.")
-        st.markdown(f"Black Monday (19 October 1987) fell **{abs(spx['worst']):.0f} sd**. On a bell curve a 20-sd "
-                    f"fall comes once in about **{ten_to(years)} years** (a 1 followed by "
-                    f"{math.floor(math.log10(years))} zeros), far longer than the age of the universe. Yet the "
-                    f"S&P 500 had one within {spx['days'] / ex.YEAR_DAYS:.0f} years.")
-        st.markdown("The chart's bell curve drops away. The S&P 500 falls along a straight line instead. "
-                    "Its slope is the **tail exponent** (lower = more big days). The S&P 500 is near 3.")
+        more_line('Real markets have days that a bell curve calls impossible.')
+        with st.expander("More detail", icon=":material/expand_more:"):
+            st.markdown("A **standard deviation** (sd) is the usual size of a day's move. A 4-sd day moves four times "
+                        "as much as usual. A **big day** is a day that moves more than 4 sd.")
+            st.markdown(f"If daily moves followed a **bell curve**, big days would almost never come. Since 1950 the "
+                        f"S&P 500 (the 500 biggest US companies' stocks) has had **{spx['big_days']} big days**. A bell "
+                        f"curve expects about **{spx['bell_big_days']:.1f}** in the same {spx['days']:,} days.")
+            st.markdown(f"Black Monday (19 October 1987) fell **{abs(spx['worst']):.0f} sd**. On a bell curve a 20-sd "
+                        f"fall comes once in about **{ten_to(years)} years** (a 1 followed by "
+                        f"{math.floor(math.log10(years))} zeros), far longer than the age of the universe. Yet the "
+                        f"S&P 500 had one within {spx['days'] / ex.YEAR_DAYS:.0f} years.")
+            st.markdown("The chart's bell curve drops away. The S&P 500 falls along a straight line instead. "
+                        "Its slope is the **tail exponent** (lower = more big days). The S&P 500 is near 3.")
         bignum(f"{spx['big_days']} days", f"beyond 4 sd since 1950. A bell curve expects {spx['bell_big_days']:.1f}.")
     with right:
         c.color_key("real", "bell")
@@ -163,13 +212,15 @@ def step_idea(ctx):
     (steps, counts), sim, exact, tv = _ants(**ANTS)
     left, right = st.columns([1, 1.4], gap="large")
     with left:
-        st.markdown("Biologists gave ants two identical food sources. The ants do not split evenly: they "
-                    "**crowd onto one**, then suddenly switch together.")
-        st.markdown(f"The economist Alan Kirman (1993) wrote the math for it. He did not watch ants himself: he built "
-                    f"a model of an experiment that other biologists had done. In the model, {ANTS['N']} ants each "
-                    f"mostly copy another ant, and sometimes (chance ε = {ANTS['eps']}) switch on their own.")
-        st.markdown("Copying the crowd like this is called **herding**. It is the one rule this project adds to a "
-                    "market.")
+        more_line('Give ants two equal food sources: they crowd onto one, then switch all at once. That copying is **herding**.')
+        with st.expander("More detail", icon=":material/expand_more:"):
+            st.markdown("Biologists gave ants two identical food sources. The ants do not split evenly: they "
+                        "**crowd onto one**, then suddenly switch together.")
+            st.markdown(f"The economist Alan Kirman (1993) wrote the math for it. He did not watch ants himself: he built "
+                        f"a model of an experiment that other biologists had done. In the model, {ANTS['N']} ants each "
+                        f"mostly copy another ant, and sometimes (chance ε = {ANTS['eps']}) switch on their own.")
+            st.markdown("Copying the crowd like this is called **herding**. It is the one rule this project adds to a "
+                        "market.")
         bignum(f"{tv:.3f}", f"gap between the simulated ants and Kirman's exact formula (0 = a perfect match; "
                             f"check 1 on the Checks page needs under {ex.KIRMAN_PASS})")
     with right:
@@ -198,18 +249,21 @@ def step_market(ctx):
     p, run = ctx["p"], ctx["run"]
     left, right = st.columns([1, 1.4], gap="large")
     with left:
-        st.markdown(f"The model is a market of **{int(p['N'])} simulated traders** (Lux and Marchesi, *Nature*, 1999). "
-                    f"Every trader is one of three kinds, and switches to whichever kind is making more money.")
-        st.markdown("The **news** (changes in the stock's **true value**) is plain **bell-curve news**: mostly "
-                    "small, never extreme. So if big days appear, the traders made them.")
-        st.markdown(f"The history on this page is the same one the project's figures use: settings fitted to the "
-                    f"S&P 500, and a number called a seed (it picks one **simulated history**) that was never used "
-                    f"to fit those settings. It has as many days as the S&P 500 record, "
-                    f"{run['days']:,} simulated trading days (about {run['days'] / ex.YEAR_DAYS:.0f} years).")
+        more_line('Value traders pull the price back to its true value. Trend chasers copy the crowd. The news stays calm.')
+        with st.expander("More detail", icon=":material/expand_more:"):
+            st.markdown(f"The model is a market of **{int(p['N'])} simulated traders** (Lux and Marchesi, *Nature*, 1999). "
+                        f"Every trader is one of three kinds, and switches to whichever kind is making more money.")
+            st.markdown("The **news** (changes in the stock's **true value**) is plain **bell-curve news**: mostly "
+                        "small, never extreme. So if big days appear, the traders made them.")
+            st.markdown(f"The history on this page is the same one the project's figures use: settings fitted to the "
+                        f"S&P 500, and a number called a seed (it picks one **simulated history**) that was never used "
+                        f"to fit those settings. It has as many days as the S&P 500 record, "
+                        f"{run['days']:,} simulated trading days (about {run['days'] / ex.YEAR_DAYS:.0f} years).")
         bignum(f"{int(p['N'])}", f"simulated traders, trading every day for {run['days'] / ex.YEAR_DAYS:.0f} years")
         notice("Only trend chasers copy the crowd's mood. Turning that copying up or down is the experiment.")
     with right:
-        kinds_picture()
+        crowd(caption=False)      # the same live crowd as the Start page (web/crowd.py)
+        st.caption("Press ⚡ to jump to the biggest crash. Each dot is one trader.")
 
 
 def step_value_traders(ctx):
@@ -218,12 +272,14 @@ def step_value_traders(ctx):
     s, sk = ex.summary(fund), ex.spread(k)
     left, right = st.columns([1, 1.4], gap="large")
     with left:
-        st.markdown("Switch the trend chasers off. Only **value traders** remain (the mix called "
-                    "**Value traders only** in the Test program): they buy below the true value and sell above "
-                    "it. News moves the true value by bell-curve amounts.")
-        st.markdown(f"The daily moves come out as a bell curve too. Excess kurtosis (0 means a perfect bell curve) is "
-                    f"**{s['kurtosis']:.2f}** in this simulated history and **{sk['median']:.2f}** (median) over {sk['n']} "
-                    f"simulated histories. So bell-curve news alone does not make big days.")
+        more_line('Switch the trend chasers off: the market moves just like its calm news.')
+        with st.expander("More detail", icon=":material/expand_more:"):
+            st.markdown("Switch the trend chasers off. Only **value traders** remain (the mix called "
+                        "**Value traders only** in the Test program): they buy below the true value and sell above "
+                        "it. News moves the true value by bell-curve amounts.")
+            st.markdown(f"The daily moves come out as a bell curve too. Excess kurtosis (0 means a perfect bell curve) is "
+                        f"**{s['kurtosis']:.2f}** in this simulated history and **{sk['median']:.2f}** (median) over {sk['n']} "
+                        f"simulated histories. So bell-curve news alone does not make big days.")
         bignum(f"{s['big_days']} days", f"beyond 4 sd in {s['days']:,} simulated trading days. The S&P 500 "
                                         f"had {spx['big_days']} in {spx['days']:,}.")
         notice("The model's line sits right on top of the dotted bell curve.")
@@ -242,18 +298,20 @@ def step_run_away(ctx):
     story = c.runaway_story(run["seed"], day) if day is not None else None
     left, right = st.columns([1, 1.4], gap="large")
     with left:
-        st.markdown("Now add **trend chasers**: traders who buy after a rise and sell after a fall. In the mix "
-                    "called **Trend chasers, no herding** they do not copy each other (herding strength 0).")
-        st.markdown(f"In **{n_gone} of {n_all}** simulated histories the market runs away: the price leaves its "
-                    f"true value and never comes back. Real markets do not do that.")
-        if story is not None and story["calm_days"] == 0:       # ran away on day 1-3: no calm stretch to tell
-            st.markdown("In the simulated history on the right the price runs away within its first few days, as "
-                        "nearly everyone becomes a trend chaser at once.")
-        elif story is not None:
-            st.markdown(f"In the simulated history on the right the price stays close to its true value for about "
-                        f"{story['calm_days']:,} days while the share of trend chasers drifts up to "
-                        f"{story['share_before']:.0%} of traders. Then, within a few days, "
-                        f"nearly everyone becomes a trend chaser and the price runs away.")
+        more_line("Trend chasers who do not copy each other: a rise brings more buying, and the price runs away.")
+        with st.expander("More detail", icon=":material/expand_more:"):
+            st.markdown("Now add **trend chasers**: traders who buy after a rise and sell after a fall. In the mix "
+                        "called **Trend chasers, no herding** they do not copy each other (herding strength 0).")
+            st.markdown(f"In **{n_gone} of {n_all}** simulated histories the market runs away: the price leaves its "
+                        f"true value and never comes back. Real markets do not do that.")
+            if story is not None and story["calm_days"] == 0:       # ran away on day 1-3: no calm stretch to tell
+                st.markdown("In the simulated history on the right the price runs away within its first few days, as "
+                            "nearly everyone becomes a trend chaser at once.")
+            elif story is not None:
+                st.markdown(f"In the simulated history on the right the price stays close to its true value for about "
+                            f"{story['calm_days']:,} days while the share of trend chasers drifts up to "
+                            f"{story['share_before']:.0%} of traders. Then, within a few days, "
+                            f"nearly everyone becomes a trend chaser and the price runs away.")
         bignum(f"{n_gone} of {n_all}", "simulated histories ran away")
         notice("Calm for a long stretch, then a vertical take-off: a bubble that never ends.")
     with right:
@@ -288,20 +346,22 @@ def step_herding(ctx):
     cc = ex.crash_check(nums, spx_r.values)
     left, right = st.columns([1, 1.4], gap="large")
     with left:
-        st.markdown("Now the trend chasers also copy the majority mood: the mix called **Trend chasers who herd**. "
-                    "Optimism spreads, then collapses, so **bursts of wild days** come and end on their own.")
-        st.markdown(f"The tail exponent (lower = more big days) is **{hs['tail']:.2f}** in this history and "
-                    f"**{tails['median']:.2f}** (median) over {tails['n']} simulated histories. The S&P 500's is "
-                    f"**{spx['tail']:.2f}**. (The settings were fitted to the S&P 500 with this number as one target, "
-                    f"so the match is partly by design. The bell curve without trend chasers was never a target.)")
-        st.markdown(f"Up to about 4 sd the two lines agree. The S&P 500's most extreme days go further: its worst "
-                    f"day is {abs(spx['worst']):.0f} sd (Black Monday); this history's worst is "
-                    f"{abs(hs['worst']):.0f} sd.")
-        st.markdown(f"Over {len(nums['crashes']['days'])} simulated histories, the model has an {cc['size']}-sd fall about "
-                    f"every **{cc['row']['model']:.0f} years** (a bell curve: every "
-                    f"{ten_to(cc['row']['bell'])} years), and a fall the size of Black Monday about "
-                    f"every **{cc['bm_model']:,.0f} years** ({c.wait_range(cc)}). Herding makes crashes ordinary, though the "
-                    f"biggest ones stay rarer than in the S&P 500 (the **Checks** page, check 4).")
+        more_line("Let trend chasers copy the crowd's mood: optimism spreads, then collapses. Fat tails and bursts appear.")
+        with st.expander("More detail", icon=":material/expand_more:"):
+            st.markdown("Now the trend chasers also copy the majority mood: the mix called **Trend chasers who herd**. "
+                        "Optimism spreads, then collapses, so **bursts of wild days** come and end on their own.")
+            st.markdown(f"The tail exponent (lower = more big days) is **{hs['tail']:.2f}** in this history and "
+                        f"**{tails['median']:.2f}** (median) over {tails['n']} simulated histories. The S&P 500's is "
+                        f"**{spx['tail']:.2f}**. (The settings were fitted to the S&P 500 with this number as one target, "
+                        f"so the match is partly by design. The bell curve without trend chasers was never a target.)")
+            st.markdown(f"Up to about 4 sd the two lines agree. The S&P 500's most extreme days go further: its worst "
+                        f"day is {abs(spx['worst']):.0f} sd (Black Monday); this history's worst is "
+                        f"{abs(hs['worst']):.0f} sd.")
+            st.markdown(f"Over {len(nums['crashes']['days'])} simulated histories, the model has an {cc['size']}-sd fall about "
+                        f"every **{cc['row']['model']:.0f} years** (a bell curve: every "
+                        f"{ten_to(cc['row']['bell'])} years), and a fall the size of Black Monday about "
+                        f"every **{cc['bm_model']:,.0f} years** ({c.wait_range(cc)}). Herding makes crashes ordinary, though the "
+                        f"biggest ones stay rarer than in the S&P 500 (the **Checks** page, check 4).")
         bignum(f"{tails['median']:.2f}", f"tail exponent (lower = more big days), middle value of {tails['n']} "
                                          f"simulated histories. The S&P 500: {spx['tail']:.2f}.")
         notice("The model's line follows the S&P 500's far past 4 sd. The bell curve drops away long before.")
@@ -340,6 +400,8 @@ def step_how_much(ctx):
             shown = True
             if guess is not None:
                 st.markdown(f"You said: *{guess}*. {GUESSES[guess]}")
+                if guess == "Calmer":
+                    confetti("guess")
             st.markdown(f"With no herding the market runs away in all {none['n']} saved histories; at "
                         f"herding strength {edge['a1']:.1f}, in {edge['ran_away']} of {edge['n']}. Turn herding up and it "
                         f"settles: at herding strength {strong['a1']:.1f} the tail exponent is {strong['tail']:.1f}, thinner "
@@ -384,12 +446,15 @@ def step_verdict(ctx):
     ]
     left, right = st.columns([1, 1.4], gap="large")
     with left:
-        st.markdown("Fed only bell-curve news, a market with herding reproduces most of what makes real markets "
-                    "wild. It still misses two things. Every number here is checked on the **Checks** page, with "
-                    "the rule for each check.")
+        more_line('Fed only calm news, herding makes most of what makes markets wild. Not everything.')
+        with st.expander("More detail", icon=":material/expand_more:"):
+            st.markdown("Fed only bell-curve news, a market with herding reproduces most of what makes real markets "
+                        "wild. It still misses two things. Every number here is checked on the **Checks** page, with "
+                        "the rule for each check.")
         bignum(f"{cc['row']['model']:.0f} years", f"between {cc['size']}-sd falls in the model. A bell curve: "
                                                   f"{ten_to(cc['row']['bell'])} years.")
         notice("The two crosses are real limits of the model. The Checks page shows them too.")
+    confetti("verdict")
     with right:
         items = "".join(f"<li><span class='m'>{m}</span><span>{t}</span></li>" for m, t in rows)
         st.markdown(f"<ul class='story-verdict'>{items}</ul>", unsafe_allow_html=True)
@@ -411,9 +476,7 @@ RENDER = [step_puzzle, step_idea, step_market, step_value_traders, step_run_away
 def page():
     st.html(story_css())
     st.title("The argument in 8 steps", anchor=False)
-    c.lead("If the news is plain bell-curve noise, can traders copying each other (herding) alone cause the fat "
-           "tails, crashes and bursts of wild days that real markets show? Each step adds one thing and shows "
-           "what changes. About 3 minutes.")
+    c.lead("Each step adds one thing and shows what changes. About 3 minutes.")
 
     _, spx_r, spx = c.saved_asset("S&P 500")
     run = c.default_run()
@@ -436,6 +499,7 @@ def page():
             st.markdown(f"<div class='story-eyebrow'>STEP {i + 1} OF {len(STEPS)}</div>", unsafe_allow_html=True)
             st.header(STEPS[i][1], anchor=False)
             RENDER[i](ctx)
+        st.html(COUNT_UP, unsafe_allow_javascript=True)
         back, mid, nxt = st.columns([1, 3, 1])
         back.button("Back", key="story_back", on_click=move, kwargs=dict(by=-1), disabled=i == 0,
                     icon=":material/arrow_back:", width="stretch")
