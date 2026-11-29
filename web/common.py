@@ -198,13 +198,36 @@ def css(paths=()):
 
     /* the tape: one slim strip with the three saved indexes, a hairline under it (redesign, Nov 2026:
        no box, so the page starts with the content, not a panel) */
-    .tape {{display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; font-family: {MONO};
-        font-size: .8rem; padding: 4px 0 7px; margin: 0 0 .6rem; border-bottom: 1px solid {line};
+    .tape {{display: flex; align-items: center; gap: 4px 16px; font-family: {MONO};
+        font-size: .8rem; padding: 0; margin: 0; border-bottom: 1px solid {line};
         font-variant-numeric: tabular-nums}}
-    .tape .brand {{color: {a}; font-weight: 700; letter-spacing: .06em}}
-    .tape .pg {{color: {p['TEXT2']}; text-transform: uppercase; letter-spacing: .06em}}
-    .tape .tk {{color: {p['MUTED']}}} .tape .tk b {{font-weight: 500; color: {p['REAL']}}}
-    .tape .asof {{margin-left: auto; color: {p['MUTED']}; text-transform: uppercase; font-size: .78rem}}
+    .tape .brand {{color: {a}; font-weight: 700; letter-spacing: .06em; white-space: nowrap}}
+    .tape .pg {{color: {p['TEXT2']}; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap}}
+    /* the market board: tiles that scroll sideways, paused by hovering (redesign mock-up, 28 Nov) */
+    .board {{flex: 1; min-width: 0; overflow: hidden;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent)}}
+    .mrow {{display: inline-flex; animation: marq 80s linear infinite}}
+    .board:hover .mrow {{animation-play-state: paused}}
+    @keyframes marq {{to {{transform: translateX(-50%)}}}}
+    .mt {{display: grid; grid-template-columns: auto 64px; column-gap: 10px; padding: 6px 16px;
+        border-right: 1px solid {line}; min-width: 180px}}
+    .mt .n {{font-weight: 600; font-size: .78rem; letter-spacing: .05em; color: {p['TEXT2']}; white-space: nowrap}}
+    .mt .n small {{color: {p['MUTED']}; font-weight: 400; margin-left: 6px; font-size: .78rem}}
+    .mt img {{grid-row: 1 / 3; grid-column: 2; align-self: center}}
+    .mt .v {{font-size: .9rem; color: {p['REAL']}; white-space: nowrap}}
+    .mt .pill {{font-size: .78rem; margin-left: 4px}}
+    .news {{display: flex; align-items: center; gap: 12px; padding: 5px 0; margin: 0 0 .7rem;
+        border-bottom: 1px solid {line}; font-size: .86rem; overflow: hidden}}
+    .news .tag {{font-family: {MONO}; font-weight: 700; font-size: .78rem; letter-spacing: .1em;
+        background: {a}; color: {chip}; padding: 1px 6px; border-radius: 3px}}
+    .news .hls {{position: relative; flex: 1; height: 1.4em; min-width: 0}}
+    .news .hl {{position: absolute; inset: 0; opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis}}
+    .news .hl b {{font-family: {MONO}; font-weight: 500; font-size: .8rem; color: {a}; margin-right: 10px}}
+    .news .cnt {{font-family: {MONO}; font-size: .78rem; color: {p['MUTED']}; white-space: nowrap}}
+    @media (prefers-reduced-motion: reduce) {{.mrow, .news .hl {{animation: none !important}}
+        .news .hl:first-child {{opacity: 1}}}}
+    @media (max-width: 640px) {{.news .cnt, .tape .pg {{display: none}}}}
 
     .num {{font-family: {MONO}; font-variant-numeric: tabular-nums}}
     .muted {{color: {p['MUTED']}; font-size: .86rem}}
@@ -258,7 +281,6 @@ def css(paths=()):
     .phone-only {{display: none}}
     @media (max-width: 640px) {{
         .phone-only {{display: block; font-family: {MONO}; font-size: .86rem; margin: .4rem 0}}
-        .tape .asof {{margin-left: 0}}
     }}
     </style>"""
 
@@ -307,33 +329,74 @@ def warm_model():
 
 
 @st.cache_data(show_spinner=False)
-def _tape_quotes(stamp=None):
-    """[(name, last close, change on the last day, date of the last close)] for the tape. Only the
-    closes are read (saved_asset also works out the tail and kurtosis, which the tape never shows),
-    and cached, so the strip costs nothing after the first visitor."""
-    out = []
-    for name in ("S&P 500", "Nasdaq-100", "Dow Jones"):
-        try:
-            close = ex.saved_prices(name)
-            out.append((name, float(close.iloc[-1]), ex.day_change(close), close.index[-1]))
-        except Exception:                       # a missing file must not take the whole site down
-            continue
-    return out
+def _board(stamp=None):
+    """explore.market_board(), cached and read again when data/ changes; [] if it fails, so the board
+    can never take a page down."""
+    try:
+        return ex.market_board()
+    except Exception:
+        return []
+
+
+@st.cache_data(show_spinner=False)
+def _headlines(stamp=None):
+    """[(date, Dow move in %, documented cause)] for the headline strip: the Dow's biggest days whose
+    cause is documented (explore.day_events), biggest move first."""
+    try:
+        ev = ex.day_events()
+    except Exception:
+        return []
+    ev = ev[ev["event"].fillna("").str.len() > 0]
+    ev = ev.reindex(ev["move_percent"].abs().sort_values(ascending=False).index)
+    return [(d, float(m), str(t)) for d, m, t in zip(ev.index, ev["move_percent"], ev["event"])]
+
+
+def spark_img(ys, color, w=64, h=26):
+    """A small line of the closes ys as an <img> (st.html drops inline <svg>, keeps images)."""
+    lo, hi = min(ys), max(ys)
+    span = (hi - lo) or 1.0
+    pts = " ".join(f"{i / (len(ys) - 1) * w:.1f},{h - 2 - (y - lo) / span * (h - 4):.1f}" for i, y in enumerate(ys))
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}'><polygon points='0,{h} {pts} {w},{h}' "
+           f"fill='{color}' opacity='.12'/><polyline points='{pts}' fill='none' stroke='{color}' stroke-width='1.4'/></svg>")
+    import base64
+    return (f"<img alt='' width='{w}' height='{h}' "
+            f"src='data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}'/>")
+
+
+def board_html(tiles, headlines, page_title=""):
+    """The top of every page: the site name and the open page, then a scrolling row of market tiles
+    (last saved close, the day's change with its arrow, a 60-day line) and one documented headline at a
+    time. CSS only (no script): the row loops by showing its tiles twice (the copy hidden from screen
+    readers), and hover pauses it. Reduced motion: no scrolling, first headline only."""
+    p = pal()
+    cells = []
+    for t in tiles:
+        up = t["change"] >= 0
+        col = p["UP"] if up else p["DOWN"]
+        cells.append(f"<div class='mt' title='{t['name']}: last saved close and its change that day'>"
+                     f"<span class='n'>{t['name'].upper()}<small>{t['group'][:-1].upper() if t['group'] != 'Indexes' else 'INDEX'}</small></span>"
+                     f"{spark_img(t['spark'], col)}"
+                     f"<span class='v'>{ex.price_text(t['last'])} <span class='pill' style='color:{col}'>"
+                     f"{'▲' if up else '▼'} {abs(t['change']):.2%}</span></span></div>")
+    row = "".join(cells)
+    copy = row.replace("<div class='mt'", "<div class='mt' aria-hidden='true'")
+    n = max(1, len(headlines))
+    show = 100 / n
+    news = "".join(f"<span class='hl' style='animation-delay:{i * 6}s'><b>{d:%Y-%m-%d} · DOW {m:+.1f}%</b>{text}</span>"
+                   for i, (d, m, text) in enumerate(headlines))
+    pg = f"<span class='pg'>▸ {page_title}</span>" if page_title else ""
+    return (f"<style>@keyframes hl {{0% {{opacity:0}} {show * .08:.3f}% {{opacity:1}} {show * .92:.3f}% {{opacity:1}} "
+            f"{show:.3f}% {{opacity:0}} 100% {{opacity:0}}}} .news .hl {{animation: hl {n * 6}s infinite}}</style>"
+            f"<div class='tape'><span class='brand'>HERDING</span>{pg}"
+            f"<div class='board'><div class='mrow'>{row}{copy}</div></div></div>"
+            + (f"<div class='news'><span class='tag'>TOP</span><div class='hls'>{news}</div>"
+               f"<span class='cnt'>THE DOW'S BIGGEST DAYS</span></div>" if headlines else ""))
 
 
 def tape(page_title=""):
-    """The strip at the top of every page: site name, the open page, and the last saved close of the
-    three indexes with their change on the day (a gain or loss arrow in the usual colors), then the
-    links under it (cta_links)."""
-    items, last = [], None
-    for name, close, change, day in _tape_quotes(data_stamp()):
-        chg, _ = arrow(change)
-        items.append(f"<span class='tk' title='{name}: last saved close and its change that day'>"
-                     f"{name.upper()} <b>{ex.price_text(close)}</b> {chg}</span>")
-        last = day
-    asof = f"<span class='asof'>Saved data · last close {last:%d %b %Y}</span>" if last is not None else ""
-    pg = f"<span class='pg'>▸ {page_title}</span>" if page_title else ""
-    st.html(f"<div class='tape'><span class='brand'>HERDING</span>{pg}{''.join(items)}{asof}</div>")
+    """The board at the top of every page (board_html), then the links under it (cta_links)."""
+    stamp = data_stamp()
+    st.html(board_html(_board(stamp), _headlines(stamp), page_title))
     links = cta_links(page_title)
     for key, page, label, icon in links:
         with st.container(key=key):

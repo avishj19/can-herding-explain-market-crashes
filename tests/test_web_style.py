@@ -131,7 +131,8 @@ def test_nav_numbers_follow_the_page_addresses():
 
 def test_sheet_rules(sheet):
     _, p, s = sheet
-    assert "steps(1) 4}" in s and "infinite" not in s                    # the cursor blinks 4 times
+    cursor = re.search(r"h1::after \{([^}]*)\}", s).group(1)
+    assert "steps(1) 4" in cursor and "infinite" not in cursor          # the cursor blinks 4 times, then stops
     assert "prefers-reduced-motion: reduce" in s
     assert f':is(button, a, input, [role="tab"], [role="option"], [tabindex]):focus-visible {{outline: 2px solid {p["ACCENT"]} !important' in s
     assert "cursor: help" not in s
@@ -149,7 +150,7 @@ def _rem(rule, s):
 
 def test_small_text_is_at_least_078rem(sheet):
     _, _, s = sheet
-    for rule in (".stats .l", ".tape .asof", ".hint::before",
+    for rule in (".stats .l", ".mt .n small", ".hint::before",
                  '[data-testid="stTopNavLink"]::before, [data-testid="stTopNavDropdownLink"]::before'):
         assert _rem(rule, s) >= 0.78, rule
     assert _rem("h3", s) >= 0.92

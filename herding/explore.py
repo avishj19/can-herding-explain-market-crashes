@@ -103,6 +103,30 @@ def catalog():
             "Commodities": list(COMMODITIES)}
 
 
+BOARD_ORDER = ("Indexes", "Stocks", "Commodities")
+
+
+def market_board(spark_days=60):
+    """The site's top board (redesign, Nov 2026): one tile per saved market, indexes first, as dicts
+    with name, group, last (the last saved close), change (explore.day_change: the last day's change
+    as a fraction) and spark (the last spark_days closes, for a small line). A market whose file
+    can't be read is left out, so one bad file never takes the board down."""
+    if not isinstance(spark_days, int) or isinstance(spark_days, bool) or spark_days < 2:
+        raise ValueError(f"spark_days must be a whole number of at least 2, got {spark_days!r}")
+    groups, out = catalog(), []
+    for group in BOARD_ORDER:
+        for name in groups[group]:
+            try:
+                close = saved_prices(name)
+            except (OSError, ValueError, KeyError):
+                continue
+            if len(close) < 2:
+                continue
+            out.append(dict(name=name, group=group, last=float(close.iloc[-1]), change=day_change(close),
+                            spark=[float(v) for v in close.iloc[-spark_days:]]))
+    return out
+
+
 def market_group(name):
     """The catalog group ('Indexes', 'Stocks' or 'Commodities') a saved market belongs to, or None
     for anything else (a ticker typed and fetched live)."""

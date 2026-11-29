@@ -991,6 +991,26 @@ def test_day_change():
         e.day_change(pd.Series([100.0]))
 
 
+# Spec: market_board has one tile per saved market (indexes, then stocks, then commodities); each tile's
+# last close and day change are read straight from its CSV (an independent read, not saved_prices), and
+# its spark is the last spark_days closes. Bad spark_days raises; an unreadable market is left out.
+def test_market_board_matches_the_files(monkeypatch):
+    b = e.market_board(spark_days=5)
+    groups = e.catalog()
+    assert [t["name"] for t in b] == groups["Indexes"] + groups["Stocks"] + groups["Commodities"]
+    msft = next(t for t in b if t["name"] == "MSFT")
+    raw = pd.read_csv(e.market_data.STOCKS / "MSFT.csv")["Close"].dropna()
+    assert msft["group"] == "Stocks" and msft["last"] == pytest.approx(raw.iloc[-1], rel=1e-12)
+    assert msft["change"] == pytest.approx(raw.iloc[-1] / raw.iloc[-2] - 1, rel=1e-12)
+    assert msft["spark"] == pytest.approx(list(raw.iloc[-5:]), rel=1e-12) and len(msft["spark"]) == 5
+    for bad in (1, 0, 2.5, True, "60"):
+        with pytest.raises(ValueError):
+            e.market_board(spark_days=bad)
+    real = e.saved_prices
+    monkeypatch.setattr(e, "saved_prices", lambda n: (_ for _ in ()).throw(OSError("gone")) if n == "Gold" else real(n))
+    assert "Gold" not in [t["name"] for t in e.market_board()]
+
+
 def test_histogram_empty_bins_can_be_nan():
     r = np.tile([3.0, 5.0], 300)
     c0, d0 = e.histogram(r)
