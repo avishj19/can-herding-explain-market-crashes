@@ -138,7 +138,9 @@ def test_site_name_and_module_list():
     "No herding, no crash.", "prefers-reduced-motion",
 ])
 def test_the_design_wording_is_in_the_component(text):
-    assert text in HTML
+    # compared as text: the hard words are wrapped in <span class="t"> (their ? and definition)
+    shown = re.sub(r'<span class="t[^"]*" tabindex="0" data-d="[^"]*">([^<]*)</span>', r"\1", HTML)
+    assert text in shown
 
 
 def test_old_wording_is_not_in_the_component():
@@ -177,3 +179,41 @@ def test_crowd_resize_listener_stops_off_the_story_page():
     src = Path(crowd.__file__).read_text()
     assert 'window.addEventListener("resize", draw)' not in src
     assert 'removeEventListener("resize", onResize)' in src
+
+
+# ---- 29 Nov, evening (Avish's list): replay label, mood box, hard-word ?, typed question, past-year line
+
+HERO_HTML = (ROOT / "web" / "start_hero" / "index.html").read_text()
+
+
+def test_replay_price_line_keeps_clear_of_its_label():
+    # the label is drawn at y = 11; the line's highest point is Y(pmax) = ph - 8 - (ph - 32) = 24
+    assert "Y = v => ph - 8 - (v - pmin) / (pmax - pmin) * (ph - 32)" in HERO_HTML
+    assert 'fillText("price (solid) · true value (dotted)", 4, 11)' in HERO_HTML
+
+
+def test_hard_words_get_a_question_mark_not_an_orange_underline():
+    assert "border-bottom:1px dotted var(--orange)" not in HERO_HTML
+    assert '.t::after{content:"?"' in HERO_HTML
+    terms = re.findall(r'class="t[^"]*" tabindex="0" data-d="([^"]+)">([^<]+)<', HERO_HTML)
+    assert {w for _, w in terms} >= {"trend chasers", "herding strength", "bell-curve news", "sd", "true value"}
+    assert all(len(d) > 30 for d, _ in terms)          # each has a real definition
+    guide = (ROOT / "web" / "page_guide.py").read_text()
+    assert "border-bottom: 1px dotted __A__" not in guide and '.t::after {content: "?"' in guide
+
+
+def test_question_is_always_in_the_page_while_it_types():
+    q = "Can traders copying each other cause a stock market crash?"
+    assert f'<span class="ghost">{q}</span>' in HERO_HTML           # full text for layout and screen readers
+    assert "if (still || document.hidden" in HERO_HTML               # no typing for reduced motion or a hidden tab
+
+
+def test_past_year_line_under_the_quote():
+    import pandas as pd
+    pe = c
+    days = pd.bdate_range("2024-01-01", "2026-10-30")
+    up = pd.Series(range(100, 100 + len(days)), index=days, dtype=float)
+    html = pe.year_html(up)
+    assert "Past year" in html and c.pal()["UP"] in html and "<img" in html
+    assert c.pal()["DOWN"] in pe.year_html(up[::-1].set_axis(days))
+    assert pe.year_html(up.iloc[:10]) == "" and pe.year_html(None) == ""

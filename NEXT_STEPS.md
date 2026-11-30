@@ -154,3 +154,8 @@ Decisions made without Avish (overnight) are listed under "Decisions" below.
   on narrow windows the rail covers the page's left edge.
 - Journal size: journal/1769bda2-...jsonl is 95.2 MiB; GitHub refuses files over 100 MiB. Avish chose a size alarm
   (tests/test_journal_hook.py fails above 96 MiB) over Git LFS. Avoid reopening session 1769bda2.
+- 29 Nov, night (Avish typed override for the new features): replay price line kept clear of its label; hard words get a
+  circled ? with a bubble kept on screen (replaced the orange dotted underline); the Start question types itself out;
+  searched markets show a past-year line (common.year_html). Live site checked page by page against localhost: same.
+- Slider stays at 6 stops (Avish: "it allows to accurately show the graphs without making any mistakes"): with 27 stops
+  of one simulated history each, neighbours jumped (biggest fall -22.6 sd at 0.96, -7.2 sd at 0.98).

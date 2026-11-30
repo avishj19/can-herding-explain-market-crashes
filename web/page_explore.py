@@ -1314,6 +1314,9 @@ def _style():
     .quote .chg {{font-family: {c.MONO}; font-size: .9rem}}
     .quote .src {{flex-basis: 100%; font-size: .78rem; color: {muted}}}
     .st-key-quote_card [data-testid="stTextInput"] input {{font-family: {c.MONO}}}
+    .qyear {{margin-top: 14px}} .qyear img {{width: 100%; height: auto; display: block}}
+    .qyl {{display: flex; gap: 10px; align-items: baseline; font-size: .8rem; margin-bottom: 4px; flex-wrap: wrap}}
+    .qyl b {{font-family: {c.MONO}}} .qyl .muted {{margin-left: auto; font-size: .74rem}}
     /* the chart card: tabs as a segmented bar */
     .st-key-chart_tabs [data-testid="stButtonGroup"] button {{min-height: 34px}}
     .st-key-chart_tabs [data-testid="stButtonGroup"] button p {{font-size: .82rem; font-weight: 600}}
@@ -1388,6 +1391,7 @@ def page():
                 st.markdown(_quote_html(name, close, source, spot), unsafe_allow_html=True)
             else:
                 _live_quote(name, close, fetch)
+            st.html(c.year_html(close))
 
     # on a phone the model card comes after the chart, far down: a link straight to it
     st.markdown("<p class='phone-only'><a class='jump' href='#model'>Jump to the model ↓</a></p>",

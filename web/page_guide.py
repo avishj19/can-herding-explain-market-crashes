@@ -129,7 +129,10 @@ HERO_CSS = """<style>
 .kick {font-family: __MONO__; font-size: .78rem; font-weight: 600; letter-spacing: .14em; color: __A__}
 .st-key-hero {padding: 10px 8px !important}
 .st-key-hero h1::after {display: none}
-.t {border-bottom: 1px dotted __A__; cursor: help}
+.t {cursor: help; white-space: nowrap}
+.t::after {content: "?"; display: inline-grid; place-items: center; width: 13px; height: 13px; margin-left: 4px;
+    border: 1px solid #5A5D66; border-radius: 50%; font: 600 9px/1 sans-serif; color: #95969E; vertical-align: 2px}
+.t:hover::after {color: #E6E7ED; border-color: #E6E7ED}
 .chips {display: flex; flex-wrap: wrap; gap: 8px; margin: .2rem 0 .6rem}
 .chips .chip {font-size: .8rem; border: 1px solid #2C2E34; border-radius: 999px; padding: 3px 10px; color: __T2__}
 .card {background: __PANEL__; border: 1px solid #1E1F24; border-radius: 14px; padding: 14px 16px; height: 100%}

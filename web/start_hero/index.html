@@ -16,10 +16,15 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);position:relative;overflow:hidden}
 .card.spot::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(280px circle at var(--mx,-999px) var(--my,-999px),rgba(140,157,189,.09),transparent 60%)}
 .muted{color:var(--muted)}
-.t{border-bottom:1px dotted var(--orange);cursor:help;position:relative}
-.t:hover::after,.t:focus::after{content:attr(data-d);position:absolute;left:0;top:135%;z-index:30;width:250px;background:var(--panel2);border:1px solid var(--line2);
-  border-radius:8px;padding:8px 10px;font:12px/1.45 Inter;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.5);letter-spacing:0;text-transform:none}
-.t.up:hover::after,.t.up:focus::after{top:auto;bottom:135%}
+/* hard words: a small circled ? after the word (Avish, 29 Nov: it replaced a dotted orange underline); the
+   definition opens in one bubble (#tip) that the script keeps on screen and clear of the word */
+.t{cursor:help;white-space:nowrap;outline-offset:2px}
+.t::after{content:"?";display:inline-grid;place-items:center;width:13px;height:13px;margin-left:3px;border:1px solid var(--dim);
+  border-radius:50%;font:600 9px/1 Inter,sans-serif;color:var(--muted);vertical-align:2px;transition:color .2s,border-color .2s}
+.t:hover::after,.t:focus::after,.t.on::after{color:var(--text);border-color:var(--text)}
+#tip{position:fixed;z-index:50;max-width:260px;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;
+  font:12px/1.45 Inter,sans-serif;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .15s}
+#tip.on{opacity:1}
 .chip2{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;color:var(--muted)}
 .chip2 i{font-style:normal;margin-right:4px}
 .chip2.ok i{color:var(--up)} .chip2.mid i{color:var(--accent)} .chip2.no i{color:var(--down)}
@@ -41,6 +46,12 @@ details li,details p{color:var(--muted);font-size:13px}
 .exp{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:26px;padding:26px}
 @media (max-width:900px){.exp{grid-template-columns:1fr;padding:18px}}
 .exp h1{margin:6px 0 8px;font-size:clamp(28px,3.4vw,42px);line-height:1.08;letter-spacing:-.025em;font-weight:700}
+/* the question types itself out once, with a cursor (Avish, 29 Nov). The full text is always there (an invisible
+   copy holds the layout and is what screen readers read); the typed copy is drawn over it */
+#hl{position:relative}#hl .typed{position:absolute;inset:0}#hl.typing .ghost{visibility:hidden}#hl:not(.typing) .typed{display:none}
+#hl .typed::after{content:"";display:inline-block;width:.07em;height:.9em;margin-left:.06em;vertical-align:-.08em;background:var(--orange);
+  animation:caret 1s steps(1) infinite}#hl.done .typed::after{animation:caret 1s steps(1) 3 forwards}
+@keyframes caret{50%{opacity:0}}
 .lede{color:var(--muted);font-size:15.5px;margin:0 0 16px;max-width:46ch}
 .knobq{font-weight:600;font-size:15px;margin:18px 0 4px}
 .stops{position:relative;margin:14px 4px 4px}
@@ -70,10 +81,10 @@ details li,details p{color:var(--muted);font-size:13px}
 .views>div.off{opacity:0;pointer-events:none;position:absolute;inset:0 0 auto 0;visibility:hidden}
 #rp{display:grid;grid-template-columns:1fr;gap:10px}
 #rpDots{width:100%;aspect-ratio:25/10;display:block}
-#rpPx{width:100%;height:130px;display:block}
+#rpPx{width:100%;height:150px;display:block}
 .rpn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rpn>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.rpn .k{font-size:11px;color:var(--muted)}.rpn .v{font:700 24px var(--mono);font-variant-numeric:tabular-nums;transition:color .25s var(--ease)}
+.rpn .k{font-size:11px;color:var(--muted)}.rpn>div{min-width:0}.rpn .v small{display:block;font:600 12px/1.3 Inter,sans-serif;opacity:.85}.rpn .v{font:700 24px var(--mono);font-variant-numeric:tabular-nums;transition:color .25s var(--ease)}
 @media (max-width:520px){.rpn .v{font-size:16px;overflow-wrap:anywhere}}
 .rpend{font-size:13px;color:var(--muted);opacity:0;transition:opacity .5s var(--ease);min-height:38px}.rpend.on{opacity:1}
 .rpend b{color:var(--text)}
@@ -90,15 +101,15 @@ details li,details p{color:var(--muted);font-size:13px}
 <div class="card spot hero" id="hero" style="visibility:hidden"><div class="exp">
   <div>
     <div class="kick">HERDCAST · THE EXPERIMENT</div>
-    <h1>Can traders copying each other cause a stock market crash?</h1>
-    <p class="lede">The model is a market of 500 traders. Its only news is bell-curve news: mostly small, never extreme.
+    <h1 id="hl"><span class="ghost">Can traders copying each other cause a stock market crash?</span><span class="typed" aria-hidden="true"></span></h1>
+    <p class="lede">The model is a market of 500 traders. Its only news is <span class="t" tabindex="0" data-d="News that moves the true value by bell-curve amounts: mostly small, never extreme. A bell curve is the usual &quot;most days are average&quot; shape.">bell-curve news</span>: mostly small, never extreme.
       You set one thing: how strongly the <span class="t" tabindex="0" data-d="Trend chasers (economists call them chartists): traders who follow the price trend and copy the crowd's mood.">trend chasers</span>
       copy each other's mood (<span class="t" tabindex="0" data-d="Herding strength (a1 in the model's equations): how strongly trend chasers copy each other's mood.">herding strength</span>).</p>
     <div class="knobq">Move the slider. Start with herding off.</div>
     <div class="stops"><input type="range" id="xs" min="0" max="5" step="1" value="0" aria-label="Herding strength">
       <div class="lab" id="xl"></div></div>
     <div class="reads">
-      <div class="rd"><div class="k">Big days (over 4 sd)</div><div class="v num" id="rBig">-</div><div class="s">S&amp;P 500: <b id="rBigS"></b> · bell curve: <b id="rBell"></b></div></div>
+      <div class="rd"><div class="k">Big days (over 4 <span class="t" tabindex="0" data-d="Standard deviation (sd): the usual size of a day's move. A 4-sd day moves four times as much as usual.">sd</span>)</div><div class="v num" id="rBig">-</div><div class="s">S&amp;P 500: <b id="rBigS"></b> · bell curve: <b id="rBell"></b></div></div>
       <div class="rd"><div class="k">Biggest fall</div><div class="v num" id="rWorst">-</div><div class="s">S&amp;P 500: <b id="rWorstS"></b></div></div>
       <div class="rd"><div class="k">Close to the S&amp;P 500?</div><div class="v" id="rLike">-</div><div class="s">big days within 20% of it</div></div>
     </div>
@@ -128,7 +139,7 @@ details li,details p{color:var(--muted);font-size:13px}
       <canvas id="rpPx" aria-hidden="true"></canvas>
       <div class="rpn"><div><div class="k">Trend chasers</div><div class="v" id="rpZ">-</div></div>
         <div><div class="k">The crowd's mood</div><div class="v" id="rpMood">-</div></div>
-        <div><div class="k">Price vs true value</div><div class="v" id="rpGap">-</div></div></div>
+        <div><div class="k">Price vs <span class="t" tabindex="0" data-d="True value: what the stock is really worth. Only the news moves it; the price can drift away from it when the crowd piles in.">true value</span></div><div class="v" id="rpGap">-</div></div></div>
       <div class="rpend" id="rpEnd"></div>
       <div class="chips"><button class="chip" id="rpAgain">↺ Play again</button><button class="chip" id="rpBack">Show the charts</button></div>
     </div></div></div>
@@ -173,6 +184,34 @@ details li,details p{color:var(--muted);font-size:13px}
   }
   function setNum(el, value, text) { const old = parseFloat(el.dataset.v); el.dataset.v = value; tick(el, text, old); }
   document.addEventListener("click", e => { const n = e.target.closest(".num"); if (n) tick(n, n.dataset.t || n.textContent, NaN); });
+
+  // ---- the question types itself out once (about 1.6 s), then the cursor blinks three times and goes
+  (function typeQuestion() {
+    const h = $("hl"), full = h.querySelector(".ghost").textContent, out = h.querySelector(".typed");
+    if (still || document.hidden || parent.document.hidden) return;     // a hidden tab slows timers to 1 a second
+    h.classList.add("typing"); let i = 0;
+    const step = () => { i++; out.textContent = full.slice(0, i);
+      if (i < full.length) setTimeout(step, full[i - 1] === " " ? 34 : 24 + Math.random() * 18);
+      else { h.classList.add("done"); setTimeout(() => h.classList.remove("typing", "done"), 3200); } };
+    setTimeout(step, 250);
+  })();
+
+  // ---- hard words: one definition bubble, placed below the word (above it if there is no room), kept inside the frame
+  const tip = document.createElement("div"); tip.id = "tip"; tip.setAttribute("role", "tooltip"); document.body.append(tip);
+  let tipFor = null;
+  function showTip(t) {
+    tipFor = t; t.classList.add("on"); tip.textContent = t.dataset.d; tip.classList.add("on");
+    const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let y = r.bottom + 8; if (y + h > innerHeight - 6) y = r.top - h - 8;
+    tip.style.left = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 6)) + "px"; tip.style.top = Math.max(6, y) + "px";
+  }
+  function hideTip() { if (tipFor) tipFor.classList.remove("on"); tipFor = null; tip.classList.remove("on"); }
+  document.addEventListener("mouseover", e => { const t = e.target.closest(".t"); if (t && t !== tipFor) showTip(t); });
+  document.addEventListener("mouseout", e => { const t = e.target.closest(".t"); if (t && !t.contains(e.relatedTarget)) hideTip(); });
+  document.addEventListener("focusin", e => { const t = e.target.closest(".t"); if (t) showTip(t); });
+  document.addEventListener("focusout", e => { if (e.target.closest(".t")) hideTip(); });
+  document.addEventListener("click", e => { const t = e.target.closest(".t"); if (!t) hideTip(); else if (t !== tipFor) showTip(t); });   // a tap on a phone
+  addEventListener("scroll", hideTip, true);
 
   // ======================================================================== the experiment (slider, strips, hover)
   function experiment(D, C, onKey) {
@@ -293,7 +332,7 @@ details li,details p{color:var(--muted);font-size:13px}
       const [g, w, h] = fit(dots), cw = w / cols, rh = h / rows, rad = Math.min(cw, rh) * .32;
       for (let k = 0; k < N; k++) { g.fillStyle = [C.value, C.up, C.down][kind[k]]; g.globalAlpha = kind[k] ? 1 : .55; g.beginPath(); g.arc((k % cols) * cw + cw / 2, Math.floor(k / cols) * rh + rh / 2, rad, 0, 7); g.fill(); }
       g.globalAlpha = 1;
-      const [p, pw, ph] = fit(px), X = j => j / (n - 1) * pw, Y = v => ph - 14 - (v - pmin) / (pmax - pmin) * (ph - 24);
+      const [p, pw, ph] = fit(px), X = j => j / (n - 1) * pw, Y = v => ph - 8 - (v - pmin) / (pmax - pmin) * (ph - 32);   // top 24px kept clear for the label (the line ran into it)
       p.strokeStyle = C.bell; p.lineWidth = 1.4; p.setLineDash([3, 3]); p.beginPath(); cr.value.forEach((v, j) => j ? p.lineTo(X(j), Y(v)) : p.moveTo(X(j), Y(v))); p.stroke(); p.setLineDash([]);
       const gr = p.createLinearGradient(0, 0, 0, ph); gr.addColorStop(0, hex2(C.text, .16)); gr.addColorStop(1, hex2(C.text, 0));
       p.fillStyle = gr; p.beginPath(); p.moveTo(X(0), ph); for (let j = 0; j <= i; j++) p.lineTo(X(j), Y(cr.price[j])); p.lineTo(X(i), ph); p.closePath(); p.fill();
@@ -302,7 +341,7 @@ details li,details p{color:var(--muted);font-size:13px}
       p.font = "10.5px ui-monospace,monospace"; p.fillStyle = C.dim; p.fillText("price (solid) · true value (dotted)", 4, 11);
       $("rpDay").textContent = "Simulated day " + fmt(cr.day[i], 0);
       const zEl = $("rpZ"); zEl.textContent = Math.round(z * 100) + "%"; zEl.style.color = z > 2 * zStart ? C.chaser : C.text;
-      const mEl = $("rpMood"); mEl.textContent = nC === 0 ? "none" : m < 0 ? Math.round((1 - m) / 2 * 100) + "% pessimists" : Math.round((1 + m) / 2 * 100) + "% optimists"; mEl.style.color = m < -.3 ? C.down : m > .3 ? C.up : C.text;
+      const mEl = $("rpMood"); mEl.innerHTML = nC === 0 ? "none" : m < 0 ? Math.round((1 - m) / 2 * 100) + "%<small>pessimists</small>" : Math.round((1 + m) / 2 * 100) + "%<small>optimists</small>"; mEl.style.color = m < -.3 ? C.down : m > .3 ? C.up : C.text;
       const gap = Math.round((cr.price[i] / cr.value[i] - 1) * 100), gEl = $("rpGap"); gEl.textContent = (gap > 0 ? "+" : gap < 0 ? "−" : "") + Math.abs(gap) + "%";   // rounded first, so no "−0%"
       gEl.style.color = gap < -5 ? C.down : gap > 5 ? C.up : C.text;
       if (i >= steep && !alarmed && !still && cr.z[steep] > 0) { alarmed = true; hero.classList.remove("alarm"); void hero.offsetWidth; hero.classList.add("alarm"); }

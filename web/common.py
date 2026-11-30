@@ -29,6 +29,7 @@ from collections import OrderedDict, deque
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -519,6 +520,23 @@ def spark_img(ys, color, w=64, h=26):
     import base64
     return (f"<img alt='' width='{w}' height='{h}' "
             f"src='data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}'/>")
+
+
+def year_html(close):
+    """The empty space under the quote (Avish, 29 Nov): the market's daily closes over the past year as a small
+    line, green if the price rose over the year and red if it fell (the site's up/down colors). The closes
+    are the ones the page already loaded (saved data, or Yahoo's with Live prices on), so no extra download."""
+    if close is None or len(close) < 20:
+        return ""
+    year = close[close.index >= close.index[-1] - pd.Timedelta(days=365)]
+    if len(year) < 20:
+        return ""
+    ys = [float(v) for v in year.values[:: max(1, len(year) // 250)]] + [float(year.iloc[-1])]
+    change = year.iloc[-1] / year.iloc[0] - 1
+    color = pal()["UP"] if change >= 0 else pal()["DOWN"]
+    return (f"<div class='qyear'><div class='qyl'><span>Past year</span><b style='color:{color}'>{change:+.1%}</b>"
+            f"<span class='muted'>{year.index[0]:%d %b %Y} to {year.index[-1]:%d %b %Y}</span></div>"
+            f"{spark_img(ys, color, 360, 84)}</div>")
 
 
 def board_html(tiles, headlines, page_title=""):
