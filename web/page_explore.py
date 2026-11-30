@@ -280,9 +280,12 @@ def _picker():
         st.markdown(f"<p class='muted' style='margin:-.3rem 0 .4rem'>{GROUPS[group]}</p>",
                     unsafe_allow_html=True)
         names = ex.catalog()[group]
-        key = f"pick_{group}_{name}"            # a new key when the market changes: the right button lit
-        if key not in ss:                       # seeded, not a default: same reason as the tab
-            ss[key] = name if name in names else None
+        # one key per tab, the same whatever market is picked: a key that changed with the market made a new
+        # widget each time, and the old row stayed on screen, faded, until the redraw ended (shown twice)
+        key = f"pick_{group}"
+        # set on every run, before the buttons are drawn, so the lit button always follows the current market
+        # (seeded, not a default: same reason as the tab)
+        ss[key] = name if name in names else None
         st.pills("Markets", names, key=key, format_func=ex.display_name,
                  on_change=_pick_market, args=(key,), label_visibility="collapsed")
         st.text_input("Or type any stock symbol", key="ticker_box", placeholder="e.g. NVDA, then Enter",

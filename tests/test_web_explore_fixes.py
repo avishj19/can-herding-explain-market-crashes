@@ -43,7 +43,7 @@ def _group(at, key):
 
 
 def _pills(at):
-    """The market pills now on screen (their key changes with the market)."""
+    """The market pills now on screen (one key per tab: pick_<group>)."""
     found = [b for b in at.get("button_group") if "-pick_" in b.proto.id]
     assert len(found) == 1, [b.proto.id for b in found]
     return found[0]
@@ -243,6 +243,19 @@ def test_tab_goes_back_to_indexes_after_a_live_ticker_falls_back(app, monkeypatc
     assert _group(at, "group").value == "Indexes" and _pills(at).value == "S&P 500"
     assert at.text_input(key="ticker_box").value == ""
     assert any("NVDA" in e for e in _errors(at))
+
+
+@pytest.mark.slow
+def test_picking_markets_keeps_one_button_row(app):
+    # the key used to contain the market's name, so each pick made a new widget and the old row
+    # stayed on screen, faded, until the redraw ended: the buttons showed twice
+    at = app()
+    _group(at, "group").set_value("Commodities").run()
+    for market in ("Gold", "Copper", "Brent oil"):
+        _pills(at).set_value(market).run()
+        row = _pills(at)                                 # _pills also checks there is exactly one row
+        assert row.proto.id.endswith("-pick_Commodities"), row.proto.id   # same key whatever is picked
+        assert row.value == market and at.session_state["asset"] == ("saved", market)
 
 
 @pytest.mark.slow
