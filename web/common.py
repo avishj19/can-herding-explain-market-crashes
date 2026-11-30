@@ -211,6 +211,27 @@ SITE_SCRIPT = """<script>
       el.scrollIntoView({behavior: 'smooth', block: 'start'});
     }, true);
   }
+  // hard words outside the Start page's top section (.t with a title, e.g. the Start table's column names): the
+  // same clear bubble instead of the browser's small, slow tooltip (which never shows on a phone)
+  if (!window.__termTip) {
+    window.__termTip = true;
+    const tip = doc.createElement("div"); tip.id = "termtip"; tip.setAttribute("role", "tooltip"); doc.body.appendChild(tip);
+    let on = null;
+    const show = t => {
+      if (t.title) { t.dataset.d = t.title; t.removeAttribute("title"); }       // no second, native tooltip
+      on = t; tip.textContent = t.dataset.d; tip.classList.add("on");
+      const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      let y = r.bottom + 8; if (y + h > window.innerHeight - 6) y = r.top - h - 8;
+      tip.style.left = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 6)) + "px";
+      tip.style.top = Math.max(6, y) + "px";
+    };
+    const hide = () => { on = null; tip.classList.remove("on"); };
+    const term = ev => ev.target.closest && ev.target.closest(".t[title], .t[data-d]");
+    doc.addEventListener("mouseover", ev => { const t = term(ev); if (t && t !== on) show(t); });
+    doc.addEventListener("mouseout", ev => { const t = term(ev); if (t && !t.contains(ev.relatedTarget)) hide(); });
+    doc.addEventListener("click", ev => { const t = term(ev); if (!t) hide(); else if (t !== on) show(t); });
+    doc.addEventListener("scroll", hide, true);
+  }
   // the HerdCast logo at the top of the side rail (put back whenever Streamlit redraws the rail)
   (function logo() {
     const h = doc.querySelector('[data-testid="stSidebarHeader"]');
@@ -299,6 +320,10 @@ def css(paths=()):
         flex-direction: column; align-items: center; gap: 5px}}
     [data-testid="stSidebarHeader"]::after {{content: "HerdCast"; font: 700 10.5px {MONO}; letter-spacing: .04em; color: {a}}}
     .hc-logo svg {{display: block; width: 38px; height: 40px}}
+    #termtip {{position: fixed; z-index: 100000; max-width: 280px; background: #16171C; border: 1px solid #5A5D66;
+        border-radius: 8px; padding: 9px 12px; font: 13.5px/1.5 Inter, sans-serif; color: #F2F3F7; text-transform: none;
+        letter-spacing: 0; box-shadow: 0 8px 24px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .15s}}
+    #termtip.on {{opacity: 1}}
     /* the wrapper's own 20px side padding squeezed each link to 35px, narrower than its label; with 2px + 2px
        each link is 88px, wide enough for "Test program" on one line */
     [data-testid="stSidebarContent"] {{padding-left: 2px !important; padding-right: 2px !important}}
@@ -420,7 +445,6 @@ def css(paths=()):
         color: {p['BUTTON_TEXT']} !important; border: 1px solid {a} !important; font-weight: 700;
         font-family: {MONO}; text-transform: uppercase; letter-spacing: .06em}}
     button[kind="primaryFormSubmit"] p, button[kind="primary"] p {{font-family: {MONO}; font-weight: 700}}
-    .st-key-picker {{border-left: 3px solid {a} !important}}
     .st-key-picker [data-testid="stButtonGroup"] button p {{font-family: {MONO}; font-size: .86rem;
         letter-spacing: .03em}}
     .st-key-picker [data-testid="stButtonGroup"] div {{flex-wrap: wrap !important; overflow: visible !important}}
@@ -965,7 +989,8 @@ def style(fig, height=380, logx=False, logy=False, xtitle="", ytitle="", legend=
                       showlegend=legend, font=dict(size=12, family=MONO, color=p["TEXT2"]),
                       dragmode="zoom", uirevision="keep",
                       # namelength -1: the whole line name in the hover box, never cut to "Chartists wh..."
-                      hoverlabel=dict(font=dict(family=MONO, size=12), bgcolor=p["PANEL"], bordercolor=p["LINE"],
+                      # bright 13px text on a solid, lighter panel (29 Nov: the grey 12px text was hard to read)
+                      hoverlabel=dict(font=dict(family=MONO, size=13, color=p["REAL"]), bgcolor="#16171C", bordercolor="#5A5D66",
                                       namelength=-1),
                       legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0,
                                   font=dict(size=12), bgcolor="rgba(0,0,0,0)"))

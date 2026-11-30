@@ -55,8 +55,8 @@ def step_now():
 
 
 def move(step=None, by=0):
-    """Move to step `step`, or `by` steps from here; never outside 0..LAST (Back on step 1 and Next on
-    step 8 stay where they are)."""
+    """Move to step `step`, or `by` steps from here; never outside 0..LAST (Back on step 1 is
+    switched off; on step 8 the Next button opens the Test program instead)."""
     here = step_now() if step is None else int(step)
     st.session_state["story_step"] = min(max(here + by, 0), LAST)
 
@@ -241,7 +241,6 @@ def step_puzzle(ctx):
                         "Its slope is the **tail exponent** (lower = more big days). The S&P 500 is near 3.")
         bignum(f"{spx['big_days']} days", f"beyond 4 sd since 1950. A bell curve expects {spx['bell_big_days']:.1f}.")
     with right:
-        c.color_key("real", "bell")
         c.show(mark_big(c.tail_chart([("S&P 500", spx_r.values, dict(color=c.REAL, width=3))], height=360)),
                key="s1")
         notice("Right of 4 sd, the bell curve drops away. The white S&P 500 line keeps going.")
@@ -267,13 +266,17 @@ def step_idea(ctx):
     with right:
         fig = make_subplots(rows=2, cols=1, vertical_spacing=0.2)
         fig.add_scatter(x=steps / 1e6, y=counts, mode="lines", name="Ants at source A",
-                        line=dict(color=c.MIX["herding"][2], width=1.2), row=1, col=1)
+                        line=dict(color=c.MIX["herding"][2], width=1.2), row=1, col=1,
+                        hovertemplate="after %{x:.2f} million steps: %{y} of 100 ants at A<extra></extra>")
         fig.add_bar(x=np.arange(ANTS["N"] + 1), y=sim, name="Simulated share of time",
-                    marker_color=c.MIX["herding"][2], opacity=0.55, row=2, col=1)
+                    marker_color=c.MIX["herding"][2], opacity=0.55, row=2, col=1,
+                    hovertemplate="%{x} ants at A: simulated %{y:.2%} of the time<extra></extra>")
         fig.add_scatter(x=np.arange(ANTS["N"] + 1), y=exact, mode="lines", name="Kirman's exact answer",
-                        line=dict(color=c.REAL, width=2), row=2, col=1)
+                        line=dict(color=c.REAL, width=2), row=2, col=1,
+                        hovertemplate="Kirman's formula: %{y:.2%} of the time<extra></extra>")
         c.style(fig, 400)
-        fig.update_layout(bargap=0)
+        # one label per line, no shared box: its header was a bare number (2.5025, 75) with no unit
+        fig.update_layout(bargap=0, hovermode="x")
         fig.update_xaxes(title="Steps (millions)", row=1, col=1)
         fig.update_yaxes(title="Ants at source A", range=[0, ANTS["N"]], row=1, col=1)
         # faint bands for "nearly everyone at one source": the top and bottom fifth of the ants
@@ -334,7 +337,6 @@ def step_value_traders(ctx):
                                         f"had {spx['big_days']} in {spx['days']:,}.")
         notice("The model's line sits right on top of the dotted bell curve.")
     with right:
-        c.color_key("bell", "fundamentalists")
         c.show(mark_big(c.tail_chart([("Value traders only", fund, c.mix_line("fundamentalists", 3))],
                                      height=360, guide=False)), key="s2")
         c.hint("Across: size of the day's move in sd. Up: share of days at least that big.")
@@ -371,16 +373,17 @@ def step_run_away(ctx):
             fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08)
             x, y = c.thin(days_, z)
             fig.add_scatter(x=x, y=y, name="Share of trend chasers", line=c.mix_line("chartists"),
-                            hovertemplate="day %{x}: %{y:.0%} trend chasers<extra></extra>", row=1, col=1)
+                            hovertemplate="day %{x:,}: %{y:.0%} trend chasers<extra></extra>", row=1, col=1)
             x, y = c.thin(days_, gap)
             fig.add_scatter(x=x, y=y, name="Price above or below true value", line=dict(color=c.REAL, width=1),
-                            hovertemplate="day %{x}: %{y:+.1%}<extra></extra>", row=2, col=1)
+                            hovertemplate="day %{x:,}: price %{y:+.1%} from true value<extra></extra>", row=2, col=1)
             # a neutral color: red means a loss on this site, and this is a bubble (the price shoots up)
             fig.add_annotation(x=days_[-1], y=story["gap_cap"], text="off the chart", showarrow=True,
                                arrowcolor=c.GUIDE, font=dict(color=c.MUTED, size=11), ax=-60, ay=12, row=2, col=1)
             fig.add_annotation(x=days_[-1], y=z[-1], text="runs away", showarrow=True, arrowcolor=c.GUIDE,
                                font=dict(color=c.MUTED, size=11), ax=-70, ay=20, xanchor="right", row=1, col=1)
             c.style(fig, 400)
+            fig.update_layout(hovermode="x")     # no shared box: its header repeated the day as a bare number
             fig.update_yaxes(tickformat=".0%", range=[0, 1], title="Trend chasers", row=1, col=1)
             fig.update_yaxes(tickformat=".0%", title="Price above true value", row=2, col=1)
             fig.update_xaxes(title="Simulated trading day", row=2, col=1)
@@ -418,7 +421,6 @@ def step_herding(ctx):
                                          f"simulated histories. The S&P 500: {spx['tail']:.2f}.")
         notice("The model's line follows the S&P 500's far past 4 sd. The bell curve drops away long before.")
     with right:
-        c.color_key("real", "bell", "herding")
         c.show(mark_big(c.tail_chart([("S&P 500", spx_r.values, dict(color=c.REAL, width=3)),
                                       ("Trend chasers who herd", herd, c.mix_line("herding", 3))], height=330)),
                key="s4")
@@ -555,7 +557,12 @@ def page():
     back.button("Back", key="story_back", on_click=move, kwargs=dict(by=-1), disabled=i == 0,
                 icon=":material/arrow_back:", width="stretch")
     mid.caption("Back and Next, the ← → keys, or click a step at the top.")
-    nxt.button("Next", key="story_next", on_click=move, kwargs=dict(by=1), disabled=i == LAST,
-               type="primary", icon=":material/arrow_forward:", width="stretch")
+    if i < LAST:
+        nxt.button("Next", key="story_next", on_click=move, kwargs=dict(by=1),
+                   type="primary", icon=":material/arrow_forward:", width="stretch")
+    # its own key: with "story_next", the click on step 7's Next counted again here and skipped step 8
+    elif nxt.button("Test program", key="story_to_lab", type="primary", icon=":material/arrow_forward:",
+                    width="stretch", help="The end of the story: try the model yourself"):
+        st.switch_page("web/page_explore.py")     # step 8's Next goes on to the Test program (Avish, 29 Nov)
 
 page()

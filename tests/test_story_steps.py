@@ -77,7 +77,11 @@ def test_back_on_step_1_and_next_on_step_8_stay_in_range(open_page):
     assert at.session_state["story_step"] == 0          # a visitor cannot click a disabled button
     for _ in range(7):
         _next(at)
-    assert at.session_state["story_step"] == 7 and at.button(key="story_next").disabled
+    # step 8's Next is not a dead end: it is named for, and opens, the Test program
+    # reached with Next, step 8 stays on screen (it once skipped straight to the Test program)
+    assert at.session_state["story_step"] == 7 and "story_next" not in [b.key for b in at.button]
+    nxt = at.button(key="story_to_lab")
+    assert not nxt.disabled and nxt.label == "Test program"
     at.button(key="story_back").click().run()
     assert at.session_state["story_step"] == 6
 

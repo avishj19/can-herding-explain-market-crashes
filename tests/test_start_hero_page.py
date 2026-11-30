@@ -217,3 +217,11 @@ def test_past_year_line_under_the_quote():
     assert "Past year" in html and c.pal()["UP"] in html and "<img" in html
     assert c.pal()["DOWN"] in pe.year_html(up[::-1].set_axis(days))
     assert pe.year_html(up.iloc[:10]) == "" and pe.year_html(None) == ""
+
+
+def test_start_table_can_shrink_to_its_card():
+    """It was 678px in a 596px card (29 Nov): column names could not wrap and the small charts were fixed."""
+    guide = (ROOT / "web" / "page_guide.py").read_text()
+    assert ".t {cursor: help; white-space: nowrap}" not in guide
+    assert ".ev th {white-space: normal" in guide and "max-width: 120px; height: auto" in guide
+    assert ".ev th:nth-child(2), .ev td:nth-child(2) {display: none}" in guide      # phones drop the small charts

@@ -490,6 +490,9 @@ def _price_chart(name, cl, r, daily_range, show_big, show_dd, log, intraday, hou
                         line=dict(color=c.DOWN, width=1), fillcolor=c.DOWN_FILL,
                         hovertemplate=f"%{{x|{fmt}}}<br>%{{y:.1%}} below the high<extra></extra>", row=2, col=1)
     c.style(fig, height=470)
+    # only points near the mouse in the hover box: with no limit (-1), hovering on May 1996 also listed the
+    # nearest big days from October 1997
+    fig.update_layout(hoverdistance=24)
     fig.update_yaxes(type="log" if log else "-", title="Price", row=1, col=1)
     ticks = _log_ticks(cl.min(), cl.max()) if log else None
     if ticks:

@@ -22,8 +22,9 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .t::after{content:"?";display:inline-grid;place-items:center;width:13px;height:13px;margin-left:3px;border:1px solid var(--dim);
   border-radius:50%;font:600 9px/1 Inter,sans-serif;color:var(--muted);vertical-align:2px;transition:color .2s,border-color .2s}
 .t:hover::after,.t:focus::after,.t.on::after{color:var(--text);border-color:var(--text)}
-#tip{position:fixed;z-index:50;max-width:260px;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;
-  font:12px/1.45 Inter,sans-serif;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .15s}
+/* solid, not --panel2 (5% see-through: the words behind showed through the definition) */
+#tip{position:fixed;z-index:1000;max-width:280px;background:#16171C;border:1px solid #5A5D66;border-radius:8px;padding:9px 12px;
+  font:13.5px/1.5 Inter,sans-serif;color:#F2F3F7;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .15s}
 #tip.on{opacity:1}
 .chip2{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;color:var(--muted)}
 .chip2 i{font-style:normal;margin-right:4px}

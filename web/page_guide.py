@@ -129,7 +129,7 @@ HERO_CSS = """<style>
 .kick {font-family: __MONO__; font-size: .78rem; font-weight: 600; letter-spacing: .14em; color: __A__}
 .st-key-hero {padding: 10px 8px !important}
 .st-key-hero h1::after {display: none}
-.t {cursor: help; white-space: nowrap}
+.t {cursor: help}
 .t::after {content: "?"; display: inline-grid; place-items: center; width: 13px; height: 13px; margin-left: 4px;
     border: 1px solid #5A5D66; border-radius: 50%; font: 600 9px/1 sans-serif; color: #95969E; vertical-align: 2px}
 .t:hover::after {color: #E6E7ED; border-color: #E6E7ED}
@@ -155,6 +155,15 @@ HERO_CSS = """<style>
 .ev td:first-child {text-align: left; font-family: inherit}
 .ev td:first-child small {display: block; color: __MUTED__; font-size: .78rem}
 .ev td:nth-child(2) {text-align: left}
+/* the table shrinks to its card (29 Nov: it was 678px in a 596px card, the last column hung outside): column
+   names may wrap onto two lines, the small charts shrink with the card, the yes/no tags stay whole */
+.ev th {white-space: normal; line-height: 1.25; vertical-align: bottom}
+.ev td:nth-child(2) {width: 26%}
+.ev td:nth-child(2) img {width: 100%; max-width: 120px; height: auto; display: block}
+.ev td, .ev th {padding-left: 6px; padding-right: 6px}
+.ev .tag {white-space: nowrap}
+@media (max-width: 640px) {.ev th:nth-child(2), .ev td:nth-child(2) {display: none} .ev {font-size: .8rem}
+    .ev .tag {white-space: normal; display: inline-block; text-align: center}}
 .wait {display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px; align-items: center; margin: .8rem 0; font-size: .86rem}
 .wait b {text-align: right; font-family: __MONO__; font-weight: 600}
 .track {height: 8px; background: #121216; border-radius: 4px; overflow: hidden}
