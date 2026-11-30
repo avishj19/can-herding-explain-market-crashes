@@ -346,3 +346,16 @@ def test_reload_list_covers_every_herding_module_the_site_loads():
     loaded = json.loads(out.stdout.strip().splitlines()[-1])
     listed = eval(re.search(r"SITE_MODULES = (\[.*?\])", (ROOT / "app.py").read_text(), re.S).group(1))
     assert "herding.explore" in loaded and [m for m in loaded if m not in listed] == []
+
+
+# Spec: every market tile on the board says the singular word for its group (INDEX, STOCK, COMMODITY),
+# for every group the catalog has; dropping the plural's last letter used to print "COMMODITIE".
+def test_board_names_each_group_in_the_singular():
+    from herding import explore as ex
+    assert set(c.BOARD_WORD) == set(ex.catalog())
+    tiles = [{"name": n, "group": g, "change": 0.01, "last": 100.0, "spark": [1.0, 2.0, 3.0]}
+             for g, n in (("Indexes", "S&P 500"), ("Stocks", "MSFT"), ("Commodities", "Gold"))]
+    html = c.board_html(tiles, [])
+    for word in ("<small>INDEX</small>", "<small>STOCK</small>", "<small>COMMODITY</small>"):
+        assert word in html
+    assert "COMMODITIE<" not in html

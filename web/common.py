@@ -563,6 +563,10 @@ def year_html(close):
             f"{spark_img(ys, color, 360, 84)}</div>")
 
 
+# the word under each tile's name, one per group (dropping the plural's last letter gave "COMMODITIE")
+BOARD_WORD = {"Indexes": "INDEX", "Stocks": "STOCK", "Commodities": "COMMODITY"}
+
+
 def board_html(tiles, headlines, page_title=""):
     """The top of every page: the site name and the open page, then a scrolling row of market tiles
     (last saved close, the day's change with its arrow, a 60-day line) and one documented headline at a
@@ -574,7 +578,7 @@ def board_html(tiles, headlines, page_title=""):
         up = t["change"] >= 0
         col = p["UP"] if up else p["DOWN"]
         cells.append(f"<div class='mt' title='{t['name']}: last saved close and its change that day'>"
-                     f"<span class='n'>{t['name'].upper()}<small>{t['group'][:-1].upper() if t['group'] != 'Indexes' else 'INDEX'}</small></span>"
+                     f"<span class='n'>{t['name'].upper()}<small>{BOARD_WORD[t['group']]}</small></span>"
                      f"{spark_img(t['spark'], col)}"
                      f"<span class='v'><span class='num' data-k='board-{t['name']}'>{ex.price_text(t['last'])}</span> <span class='pill' style='color:{col}'>"
                      f"{'▲' if up else '▼'} {abs(t['change']):.2%}</span></span></div>")
