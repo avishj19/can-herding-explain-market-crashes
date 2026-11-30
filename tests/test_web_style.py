@@ -77,9 +77,9 @@ def test_palette_values_from_the_review():
     d = c.PALETTES["dark"]
     assert list(c.PALETTES) == ["dark"] and c.pal() is d and not hasattr(c, "mode")   # light mode removed (Nov 2026)
     assert (d["BELL"], d["GUIDE"], d["GRID"], d["LINE"], d["MUTED"], d["SHADE_LOW"]) == (
-        "#737A87", "#8A8D99", "#2E2E2E", "#4A4A4A", "#A29F98", "#7A8496")     # audit colors (Nov 2026)
-    assert d["MIXC"] == dict(fundamentalists="#3D9BE0", chartists="#E66A1F", herding="#F2A7DA")
-    assert (d["HERD_FILL"], d["DOWN_FILL"]) == ("rgba(242,167,218,0.10)", "rgba(255,122,107,0.10)")
+        "#737A87", "#8A8D99", "#18191E", "#2C2E34", "#95969E", "#7A8496")     # dashboard redesign (29 Nov 2026)
+    assert d["MIXC"] == dict(fundamentalists="#7F9BC4", chartists="#C98A5E", herding="#D3A2C1")
+    assert (d["HERD_FILL"], d["DOWN_FILL"]) == ("rgba(211,162,193,0.10)", "rgba(217,102,109,0.10)")
     assert d["CHIP_TEXT"] == "#000000" and d["PICK"][4] == "#C084FC"
     assert c.PICK_DASH == ["solid", "dash", "dot", "dashdot", "longdash", "longdashdot"]
     assert len(c.PICK_DASH) == len(d["PICK"])
@@ -116,7 +116,7 @@ def test_chips_and_go_use_chip_text(sheet):
     assert f"color: {p['CHIP_TEXT']}" in chip and f"background: {p['MUTED']}" in chip
     assert ".tape .brand b" not in s and "&lt;GO&gt;" not in s       # the <GO> chip is gone (redesign)
     tape = re.search(r"\.tape \{([^}]*)\}", s).group(1)
-    assert f"border-bottom: 1px solid {p['LINE']}" in tape and "background" not in tape   # slim strip, no box
+    assert "border-radius: 12px" in tape and f"background-color: {p['PANEL']}" in tape   # a card (dashboard redesign, 29 Nov)
 
 
 def test_nav_numbers_follow_the_page_addresses():
@@ -221,7 +221,7 @@ def test_stats_help_is_readable_without_hovering():
 
 # ------------------------------------------------------------------ links under the tape
 @pytest.mark.parametrize("title,want", [
-    ("Start here", [("cta", "web/page_story.py", "Start the story")]),
+    ("Start here", []),          # the story button is in Start's Ready card at the end (dashboard redesign, 29 Nov)
     ("Story", [("cta", "web/page_explore.py", "Open the test program"),
                ("words", "web/page_guide.py", "Words used on this site")]),
     (c.TEST_PROGRAM, [("words", "web/page_guide.py", "Words used on this site")]),

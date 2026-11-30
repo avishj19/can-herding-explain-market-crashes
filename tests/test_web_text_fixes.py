@@ -103,7 +103,7 @@ def test_guide_short_answer_numbers_match_the_saved_histories(open_page):
     # the manual describes the Test program as it is now (Opus review, 28 Nov): its four chart tabs, the
     # presets in the model panel, the settings in the sidebar; never the old "Simulated market" view
     for words in ("**Watch a crash**", "**How rare big days are**", "**Bursts of wild days**", "**Wilder**",
-                  "**Best fit**", "**Calmer**", "**No herding**", "**⚙ Settings**", "☰"):
+                  "**Best fit**", "**Calmer**", "**No herding**", "**Play with the settings**", "☰"):   # settings on the page (29 Nov)
         assert words in text, words
     assert "Simulated market" not in text and "Model presets" not in text and "top right" not in text
 
@@ -162,8 +162,10 @@ def test_checks_rules_have_plain_openers_and_expanders(open_page):
     at = open_page("web/page_checks.py")
     text = _text(at)
     labels = [e.label for e in at.expander]
-    assert [x for x in labels if x != "See the data"] == ["How the rule is computed"] * 4 + ["How the rules and the formula work"]   # + crashes, checklist (Nov 2026)
-    assert labels.count("See the data") == 5          # every check's numbers, one click away (redesign, 29 Nov)
+    assert labels == ["How the rule is computed"] * 4 + ["How the rules and the formula work"]   # + crashes, checklist (Nov 2026)
+    # every check's numbers in a visible card "The data" under its chart, with a CSV button (redesign, 29 Nov)
+    assert sum(m.value == "#### The data" for m in at.markdown) == 5
+    assert sorted(b.key for b in at.get("download_button")) == sorted(f"csv_{k}" for k in ("ants", "c1", "c2", "c4", "c5"))
     outside = "\n".join(m.value for m in at.markdown if not any(m.value == x.value for e in at.expander
                                                                    for x in e.markdown))
     assert "√(24/n)" not in outside and "total variation" not in outside.lower()

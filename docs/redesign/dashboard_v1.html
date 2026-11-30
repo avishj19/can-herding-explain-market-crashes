@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herding Lab</title>
+<!-- Mock-up (29 Nov 2026): the site as a calm trading-platform dashboard (style after a Dribbble
+     "Trading Platform Dashboard" shot: graphite panels, one muted accent, an icon rail, a big chart card and a
+     key-numbers card). Real numbers from data.js / board.js (make_data.py, make_board.py). Nothing here
+     changes the real site. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="plotly.min.js"></script>
+<script src="data.js"></script>
+<script src="board.js"></script>
+<style>
+:root{
+  --bg:#020203; --panel:#0B0B0E; --panel2:#121216; --line:#1E1F24; --line2:#2C2E34;
+  --text:#E6E7ED; --muted:#95969E; --dim:#5F6068;
+  --accent:#8C9DBD; --accent-dim:rgba(99,114,143,.22);
+  --up:#5FAF8A; --down:#C2585F;
+  --value:#7F9BC4; --chaser:#C98A5E; --herd:#D3A2C1; --bell:#6B6E78;
+  --r:14px; --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+.app{display:grid;grid-template-columns:64px 1fr;min-height:100vh}
+/* icon rail */
+.rail{border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0;position:sticky;top:0;height:100vh}
+.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;margin-bottom:18px;background:var(--panel2);border:1px solid var(--line2)}
+.ri{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--dim);transition:all .15s var(--ease);position:relative}
+.ri:hover{color:var(--text);background:var(--panel2)}
+.ri.on{color:var(--text);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line2)}
+.ri svg{width:18px;height:18px}
+.ri .tip{position:absolute;left:50px;background:var(--panel2);border:1px solid var(--line2);padding:3px 8px;border-radius:6px;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.ri:hover .tip{opacity:1}
+.rail .sp{flex:1}
+/* main */
+main{padding:22px 28px 40px;min-width:0}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hello h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.hello small{color:var(--muted);font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted)}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.top .r{margin-left:auto;display:flex;align-items:center;gap:10px}
+.ib{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line)}
+.ib:hover{color:var(--text);border-color:var(--line2)}
+.ib svg{width:16px;height:16px}
+.me{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.me b{display:block;font-weight:600}
+.me small{color:var(--dim)}
+.av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#3B3D43,#63728F)}
+.tabs{display:flex;gap:6px;margin:18px 0 22px;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:10px;color:var(--muted);border:1px solid transparent;transition:all .15s var(--ease)}
+.tab svg{width:15px;height:15px}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--text);background:var(--panel2);border-color:var(--line2)}
+.page{display:none;animation:in .3s var(--ease)}
+.page.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.page{animation:none}}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{margin:0;font-size:15px;font-weight:600}
+.seg{display:inline-flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{padding:4px 10px;border-radius:999px;font-size:12px;color:var(--muted)}
+.seg button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+@media (max-width:1000px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);min-width:0}
+.ch{display:flex;align-items:center;gap:8px;padding:14px 16px 6px;flex-wrap:wrap}
+.ch h3{margin:0;font-size:13.5px;font-weight:600}
+.ch .r{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line2);border-radius:8px;padding:3px 9px;font-size:12px;color:var(--muted)}
+.chip.on{background:var(--panel2);color:var(--text)}
+.chart{height:380px}
+/* key numbers list */
+.kv{list-style:none;margin:0;padding:6px 16px 14px}
+.kv li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.kv li:last-child{border:0}
+.kv li span:first-child{color:var(--muted);flex:1}
+.kv b{font-weight:500}
+.tag{font-size:11.5px;padding:1px 7px;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);color:var(--text)}
+.tag.up{color:var(--up);background:rgba(95,175,138,.10);border-color:rgba(95,175,138,.25)}
+.tag.dn{color:var(--down);background:rgba(194,88,95,.10);border-color:rgba(194,88,95,.25)}
+.tag.ac{color:var(--accent);background:var(--accent-dim);border-color:rgba(140,157,189,.3)}
+.meter{width:70px;height:4px;border-radius:2px;background:var(--line2);overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--down),var(--accent),var(--up))}
+.big{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+@media (max-width:1000px){.row3{grid-template-columns:1fr}}
+.pad{padding:6px 16px 16px}
+.muted{color:var(--muted)}
+.cta{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:8px 14px;border-radius:10px;background:var(--text);color:#020203;font-weight:600;font-size:12.5px}
+.cta.ghost{background:none;color:var(--text);border:1px solid var(--line2)}
+/* slider */
+.hs{position:relative;height:56px;margin:4px 20px 0;touch-action:none;cursor:pointer;outline:none}
+.hs .rail2{position:absolute;left:0;right:0;top:20px;height:6px;border-radius:3px;background:var(--line2)}
+.hs .fill{position:absolute;left:0;top:20px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--chaser),var(--accent));pointer-events:none}
+.hs .tk{position:absolute;top:15px;width:2px;height:16px;margin-left:-1px;background:var(--line2);border-radius:1px}
+.hs .tl{position:absolute;top:36px;transform:translateX(-50%);font-size:11.5px;color:var(--dim);white-space:nowrap;cursor:pointer}
+.hs .tl:hover,.hs .tl.on{color:var(--text)}
+.hs .th{position:absolute;top:23px;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--text);box-shadow:0 0 0 5px rgba(230,231,237,.08),0 2px 8px rgba(0,0,0,.6);transition:transform .14s var(--ease),box-shadow .14s}
+.hs .th.snap{transition:left .28s var(--ease),transform .14s}
+.hs:hover .th{box-shadow:0 0 0 8px rgba(230,231,237,.10),0 2px 8px rgba(0,0,0,.6)}
+.hs.drag .th{transform:scale(1.15);box-shadow:0 0 0 12px rgba(230,231,237,.12)}
+.hs .bub{position:absolute;top:-10px;transform:translateX(-50%);font-size:11.5px;font-weight:600;background:var(--text);color:#020203;padding:1px 7px;border-radius:6px;opacity:0;transition:opacity .14s}
+.hs.drag .bub,.hs:hover .bub{opacity:1}
+/* settings at the bottom */
+.set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:6px 16px 16px}
+@media (max-width:1000px){.set{grid-template-columns:1fr 1fr}}
+.knob label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.knob label b{color:var(--text);font-weight:500}
+.knob p{margin:2px 0 6px;font-size:11.5px;color:var(--dim)}
+.knob input[type=range]{width:100%;accent-color:var(--accent)}
+.knob .seedrow{display:flex;gap:6px}
+.knob .seedrow input{flex:1;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:5px 8px;font:inherit}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{color:var(--dim);font-weight:500;text-align:left;padding:8px 16px;border-bottom:1px solid var(--line)}
+td{padding:9px 16px;border-bottom:1px solid var(--line)}
+tr:last-child td{border:0}
+td.n,th.n{text-align:right}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--panel2)}
+.steps{display:flex;gap:6px;flex-wrap:wrap;padding:6px 16px 0}
+.steps button{padding:5px 10px;border-radius:999px;font-size:12px;color:var(--dim);border:1px solid var(--line)}
+.steps button.on{color:var(--text);background:var(--panel2);border-color:var(--line2)}
+.steps button.done{color:var(--muted)}
+.note{font-size:11.5px;color:var(--dim);margin:0 0 14px;padding:6px 10px;border:1px dashed var(--line2);border-radius:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" id="rail"></nav>
+  <main>
+    <div class="note">MOCK-UP · real numbers from the saved data; the slider moves between 5 saved model runs (the real site reruns the model).</div>
+    <div class="top">
+      <div class="hello"><h1>Can herding explain market crashes?</h1><small>500 simulated traders · calm news · compared with the S&amp;P 500</small></div>
+      <span class="pill"><i></i>Answer: partly</span>
+      <div class="r">
+        <button class="ib" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        <button class="ib" title="Words used on the site"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h10M4 19h7"/></svg></button>
+        <div class="me"><div class="av"></div><div><b>02-120 project</b><small>CMU · Fall 2026</small></div></div>
+      </div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+
+    <!-- OVERVIEW (the Start page) -->
+    <section class="page on" id="overview">
+      <div class="bar"><h2>S&amp;P 500 vs the herding model</h2>
+        <div class="seg" id="ovRange"><button data-r="5Y">5Y</button><button data-r="20Y">20Y</button><button data-r="All" class="on">MAX</button></div>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="ch"><h3>Price · S&amp;P 500</h3><span class="muted" style="font-size:12px">▲▼ = days beyond 4 sd</span>
+          <div class="r"><button class="chip on">log</button><button class="chip" data-go="test">Compare with the model →</button></div></div>
+          <div id="ovChart" class="chart"></div></div>
+        <div class="card"><div class="ch"><h3>The result</h3><div class="r"><span class="tag ac">40 histories</span></div></div>
+          <ul class="kv" id="ovKv"></ul></div>
+      </div>
+      <div class="row3">
+        <div class="card"><div class="ch"><h3>500 traders · biggest crash</h3><div class="r"><button class="chip" id="jump">Jump to crash</button></div></div>
+          <div class="pad"><canvas id="crowd" style="width:100%;aspect-ratio:25/11;display:block"></canvas>
+          <div class="muted" style="font-size:12px;margin-top:6px" id="crowdTxt"></div></div></div>
+        <div class="card"><div class="ch"><h3>The argument in 8 steps</h3></div><div class="pad">
+          <div class="big">3 min</div><div class="muted">One idea per step: the puzzle, the ants, the market, three experiments, your guess, the verdict.</div>
+          <button class="cta" data-go="story">Start the story →</button></div></div>
+        <div class="card"><div class="ch"><h3>The proposal's checks</h3></div><div class="pad">
+          <div class="big">2 <span class="muted" style="font-size:15px">pass · 2 close · 1 open</span></div>
+          <div class="muted">Kirman's ants, no trend chasers, tail exponent, crashes, big days and bursts.</div>
+          <button class="cta ghost" data-go="checks">See the checks →</button></div></div>
+      </div>
+    </section>
+
+    <!-- TEST PROGRAM -->
+    <section class="page" id="test">
+      <div class="bar"><h2>Model · herding strength <span id="a1Big">1.08</span></h2>
+        <div class="seg" id="presets"><button data-a="0.9">Wilder</button><button data-a="1.08" class="on">Best fit</button><button data-a="1.4">Calmer</button></div>
+        <div class="seg" id="views" style="margin-left:auto"><button data-v="tail" class="on">Tails</button><button data-v="bursts">Bursts</button><button data-v="crash">Crash</button><button data-v="price">Price</button></div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="ch"><h3>Herding strength</h3><span class="tag ac" id="zone">BEST FIT</span><div class="r muted" style="font-size:12px">drag · click a mark · ← →</div></div>
+          <div class="hs" id="hs" tabindex="0" role="slider" aria-label="Herding strength"><div class="rail2"></div><div class="fill" id="hsFill"></div><div class="th" id="hsTh"></div><div class="bub" id="hsBub"></div></div>
+          <div id="tChart" class="chart" style="height:340px"></div>
+          <div class="muted" style="font-size:12px;padding:0 16px 14px" id="insight"></div>
+        </div>
+        <div class="card"><div class="ch"><h3>Model vs S&amp;P 500</h3><div class="r"><span class="tag" id="matchTag">3 / 3</span></div></div>
+          <ul class="kv" id="tKv"></ul></div>
+      </div>
+      <div class="card" style="margin-top:16px"><div class="ch"><h3>Play with the settings</h3><span class="muted" style="font-size:12px">the other dials of the model</span>
+        <div class="r"><button class="chip" id="reset">↺ Best fit</button><button class="chip" id="share">Copy link</button></div></div>
+        <div class="set">
+          <div class="knob"><label>Reaction to price trends <b id="a2v">0.30</b></label><p>How hard trend chasers jump on a move.</p><input type="range" min="0" max="1" step="0.01" value="0.3" id="a2"></div>
+          <div class="knob"><label>Mood changes <b id="v1v">3.0</b></label><p>How often they rethink: buy or sell?</p><input type="range" min="0.5" max="5" step="0.1" value="3" id="v1"></div>
+          <div class="knob"><label>Length <b id="dv">19,329 days</b></label><p>The S&amp;P 500 record is 19,329 days.</p><input type="range" min="1329" max="40329" step="1000" value="19329" id="days"></div>
+          <div class="knob"><label>Seed <b>which random history</b></label><p>Same seed, same history.</p><div class="seedrow"><input id="seed" value="1000"><button class="chip" id="dice">New</button></div></div>
+        </div></div>
+      <div class="card" style="margin-top:16px"><div class="ch"><h3>History log</h3><span class="muted" style="font-size:12px">every run you make · click a row to go back</span></div>
+        <table><thead><tr><th>Run</th><th class="n">Herding</th><th class="n">Tail</th><th class="n">Big days / 1,000</th><th class="n">Memory</th><th>Like the S&amp;P?</th></tr></thead><tbody id="hist"></tbody></table></div>
+    </section>
+
+    <!-- STORY -->
+    <section class="page" id="story">
+      <div class="card"><div class="steps" id="steps"></div>
+        <div class="grid" style="padding:10px 16px 16px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)">
+          <div><div class="muted" id="sOf" style="font-size:12px"></div><h2 id="sTitle" style="font-size:20px;margin:6px 0 10px"></h2>
+            <p id="sBody" class="muted" style="font-size:14px"></p><div class="big" id="sNum"></div><div class="muted" id="sNumL" style="font-size:12px"></div>
+            <div style="margin-top:14px;display:flex;gap:8px"><button class="cta ghost" id="sBack">← Back</button><button class="cta" id="sNext">Next →</button></div></div>
+          <div id="sChart" class="chart" style="height:320px"></div></div></div>
+    </section>
+
+    <!-- CHECKS -->
+    <section class="page" id="checks">
+      <div class="card"><div class="ch"><h3>The proposal's checks</h3><div class="r"><span class="tag ac">40 held-out histories</span></div></div>
+        <table><thead><tr><th>Check</th><th>The proposal expected</th><th>Result</th><th>Verdict</th></tr></thead><tbody id="board"></tbody></table></div>
+      <div class="card" style="margin-top:16px"><div class="ch"><h3 id="chkT"></h3><div class="r"><button class="chip" id="csv">Download CSV</button></div></div>
+        <div id="chkChart" class="chart" style="height:300px"></div></div>
+    </section>
+
+    <!-- SOURCES -->
+    <section class="page" id="sources">
+      <div class="card"><div class="ch"><h3>Sources</h3><div class="r"><span class="tag">for educational purposes only</span></div></div>
+        <table><tbody>
+          <tr><td>Lux &amp; Marchesi 1999, <i>Nature</i></td><td class="muted">the model</td></tr>
+          <tr><td>Samanidou et al. 2007</td><td class="muted">the equations</td></tr>
+          <tr><td>Kirman 1993</td><td class="muted">the ants check</td></tr>
+          <tr><td>Gopikrishnan et al. 1998</td><td class="muted">the tail exponent near 3</td></tr>
+          <tr><td>Cont 2001</td><td class="muted">the textbook checklist</td></tr>
+          <tr><td>Yahoo Finance · FRED · MeasuringWorth</td><td class="muted">prices and the cross-check</td></tr>
+        </tbody></table></div>
+    </section>
+  </main>
+</div>
+<script>
+const M=window.MOCK, CH=window.CHECKS;
+const C={text:'#E6E7ED',muted:'#95969E',dim:'#5F6068',grid:'#1A1B20',accent:'#8C9DBD',up:'#5FAF8A',down:'#C2585F',value:'#7F9BC4',chaser:'#C98A5E',herd:'#D3A2C1',bell:'#6B6E78'};
+const fmt=(x,d=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const base=(e={})=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter',size:12,color:C.muted},
+  margin:{l:50,r:14,t:10,b:36},showlegend:true,legend:{orientation:'h',x:0,y:1.08,font:{size:11}},
+  xaxis:{gridcolor:C.grid,zeroline:false,linecolor:C.grid},yaxis:{gridcolor:C.grid,zeroline:false,linecolor:C.grid},
+  hoverlabel:{bgcolor:'#121216',bordercolor:'#2C2E34',font:{family:'Inter'}}},e);
+const cfg={displayModeBar:false,responsive:true};
+const ICON={overview:'<path d="M3 11 12 4l9 7v9H3z"/>',story:'<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>',test:'<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+  checks:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',sources:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>'};
+const PAGES=[['overview','Overview'],['story','Story'],['test','Test program'],['checks','Checks'],['sources','Sources']];
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${ICON[k]}</svg>`;
+document.getElementById('rail').innerHTML=`<div class="logo">H</div>`+PAGES.map(([k,n])=>`<button class="ri" data-p="${k}">${svg(k)}<span class="tip">${n}</span></button>`).join('')+'<div class="sp"></div>';
+document.getElementById('tabs').innerHTML=PAGES.map(([k,n])=>`<button class="tab" data-p="${k}">${svg(k)}${n}</button>`).join('');
+const drawn={};
+function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id===p));
+  document.querySelectorAll('[data-p]').forEach(e=>e.classList.toggle('on',e.dataset.p===p));
+  if(!drawn[p]){drawn[p]=1;({overview:overview,test:test,story:story,checks:checks})[p]?.();}
+  dispatchEvent(new Event('resize'));}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+
+/* shared charts */
+const tr=(d,name,color,dash,fill)=>({x:d.x,y:d.y,name,mode:'lines',line:{color,width:dash?1.5:2,dash:dash||'solid'},fill:fill||'none',fillcolor:fill?'rgba(230,231,237,.06)':undefined});
+const logL=()=>base({xaxis:{type:'log',range:[-1,1.4],title:'Size of the day’s move (sd)',gridcolor:C.grid},yaxis:{type:'log',range:[-6,0],title:'Share of days at least this big',gridcolor:C.grid,exponentformat:'power'}});
+function price(el,range){const p=M.price,b=M.big,up=b.move.map(m=>m>0);let x0=p.x[0];if(range==='20Y')x0='2006-10-30';if(range==='5Y')x0='2021-10-30';
+  Plotly.react(el,[{x:p.x,y:p.y,name:'S&P 500',mode:'lines',line:{color:C.text,width:1.6},fill:'tozeroy',fillcolor:'rgba(230,231,237,.05)'},
+    {x:b.x.filter((_,k)=>up[k]),y:b.y.filter((_,k)=>up[k]),name:'Big rise',mode:'markers',marker:{symbol:'triangle-up',color:C.up,size:7}},
+    {x:b.x.filter((_,k)=>!up[k]),y:b.y.filter((_,k)=>!up[k]),name:'Big fall',mode:'markers',marker:{symbol:'triangle-down',color:C.down,size:7}}],
+    base({yaxis:{type:'log',gridcolor:C.grid},xaxis:{gridcolor:C.grid,range:[x0,'2026-10-30']}}),cfg);}
+
+/* OVERVIEW */
+function overview(){
+  price('ovChart','All');
+  document.querySelectorAll('#ovRange button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#ovRange button').forEach(x=>x.classList.toggle('on',x===b));price('ovChart',b.dataset.r);});
+  const rows=[['Tail exponent · S&P 500',fmt(M.spx.tail),''],['Tail exponent · model',fmt(M.checks.tail_median),'<span class="tag ac">close</span>'],
+    ['Big days · S&P 500',M.spx.big,`<span class="tag dn">bell curve ${fmt(M.spx.bell_big,1)}</span>`],
+    ['Black Monday wait · S&P 500','77 yrs',''],['Black Monday wait · model',fmt(M.crash_years.bm_model,0)+' yrs','<span class="tag">10¹¹⁴ bell</span>'],
+    ['Fat tails','✓','<span class="tag up">yes</span>'],['Bursts of wild days','✓','<span class="tag up">yes</span>'],
+    ['Crashes','≈','<span class="tag ac">rarer</span>'],['Falls bigger than rises','✗','<span class="tag dn">no</span>'],
+    ['How much it explains','<span class="meter"><i style="width:70%"></i></span>','<span class="tag">partly</span>']];
+  document.getElementById('ovKv').innerHTML=rows.map(r=>`<li><span>${r[0]}</span>${r[2]}<b>${r[1]}</b></li>`).join('');
+  crowd();
+}
+function crowd(){const cr=M.crash,N=500,cols=25,rows=20,cv=document.getElementById('crowd');let i=0,play=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const order=[...Array(N).keys()];let s=7;for(let k=N-1;k>0;k--){s=(s*9301+49297)%233280;const j=Math.floor(s/233280*(k+1));[order[k],order[j]]=[order[j],order[k]];}
+  const f=()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;const g=cv.getContext('2d');g.scale(d,d);
+    const nC=Math.round(cr.z[i]*N),nO=Math.round(nC*(1+cr.crowd[i])/2),nV=N-nC,cw=r.width/cols,rh=r.height/rows;
+    for(let k=0;k<N;k++){const id=order[k];g.fillStyle=k<nV?C.value:(k<nV+nO?C.up:C.down);g.beginPath();g.arc((id%cols)*cw+cw/2,Math.floor(id/cols)*rh+rh/2,Math.min(cw,rh)*.3,0,7);g.fill();}
+    document.getElementById('crowdTxt').textContent=`day ${fmt(cr.day[i],0)} · ${nV} value traders · ${nO} optimists · ${nC-nO} pessimists`;};
+  f();addEventListener('resize',f);setInterval(()=>{if(play){i=(i+1)%cr.price.length;f();}},90);
+  document.getElementById('jump').onclick=()=>{i=Math.max(0,cr.day.indexOf(cr.first)-12);f();};}
+
+/* TEST PROGRAM */
+const A1=['0.9','1.0','1.08','1.2','1.4'],LO=0.8,HI=1.5;let a1='1.08',view='tail',hist=[],n=0;
+function test(){
+  const hs=document.getElementById('hs'),th=document.getElementById('hsTh'),fill=document.getElementById('hsFill'),bub=document.getElementById('hsBub');
+  A1.forEach(a=>{const p=(a-LO)/(HI-LO)*100;hs.insertAdjacentHTML('beforeend',`<div class="tk" style="left:${p}%"></div><div class="tl" data-a="${a}" style="left:${p}%">${a==='1.08'?'★ ':''}${a}</div>`);});
+  const near=v=>A1.reduce((b,a)=>Math.abs(a-v)<Math.abs(b-v)?a:b);
+  const place=(v,snap)=>{const p=(v-LO)/(HI-LO)*100;th.classList.toggle('snap',!!snap);th.style.left=p+'%';fill.style.width=p+'%';bub.style.left=p+'%';bub.textContent=Number(v).toFixed(2);};
+  const val=e=>{const r=hs.getBoundingClientRect();return Math.min(HI,Math.max(LO,LO+(e.clientX-r.left)/r.width*(HI-LO)));};
+  const set=a=>{place(a,true);a1=a;update(true);};
+  hs.addEventListener('pointerdown',e=>{if(e.target.classList.contains('tl')){set(e.target.dataset.a);return;}hs.setPointerCapture(e.pointerId);hs.classList.add('drag');place(val(e));});
+  hs.addEventListener('pointermove',e=>{if(hs.classList.contains('drag')){place(val(e));const k=near(val(e));if(k!==a1){a1=k;update(false);}}});
+  const end=e=>{if(!hs.classList.contains('drag'))return;hs.classList.remove('drag');set(near(val(e)));};
+  hs.addEventListener('pointerup',end);hs.addEventListener('pointercancel',end);
+  hs.addEventListener('keydown',e=>{const i=A1.indexOf(a1);if(e.key==='ArrowRight'){e.preventDefault();set(A1[Math.min(4,i+1)]);}if(e.key==='ArrowLeft'){e.preventDefault();set(A1[Math.max(0,i-1)]);}});
+  document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>set(b.dataset.a));
+  document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('#views button').forEach(x=>x.classList.toggle('on',x===b));chart();});
+  const bind=(id,out,f)=>{const i=document.getElementById(id);i.oninput=()=>document.getElementById(out).textContent=f(i.value);};
+  bind('a2','a2v',v=>fmt(v));bind('v1','v1v',v=>fmt(v,1));bind('days','dv',v=>fmt(v,0)+' days');
+  document.getElementById('dice').onclick=()=>document.getElementById('seed').value=1000+Math.floor(Math.random()*9000);
+  document.getElementById('reset').onclick=()=>set('1.08');
+  set('1.08');
+}
+function update(log){
+  const r=M.runs[a1],s=r.score;document.getElementById('a1Big').textContent=Number(a1).toFixed(2);
+  const z=a1<1.0?['WILDER','']:a1==='1.08'||a1==='1.0'?['BEST FIT','ac']:['CALMER',''];
+  const zt=document.getElementById('zone');zt.textContent=a1==='1.0'?'NEAR FIT':z[0];zt.className='tag '+(z[1]||'');
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.a===a1));
+  document.querySelectorAll('.hs .tl').forEach(t=>t.classList.toggle('on',t.dataset.a===a1));
+  const ok=s.filter(x=>x.verdict==='match').length,names=['Fat tails (tail exponent)','Big days per 1,000','Bursts of wild days (memory)'];
+  document.getElementById('matchTag').textContent=`${ok} / 3 match`;document.getElementById('matchTag').className='tag '+(ok===3?'up':'');
+  document.getElementById('tKv').innerHTML=s.map((x,k)=>`<li><span>${names[k]}</span><span class="tag ${x.verdict==='match'?'up':'dn'}">${x.verdict==='match'?'match':'off'}</span><b>${fmt(x.model)} <span class="muted">vs ${fmt(x.market)}</span></b></li>`).join('')
+    +`<li><span>Excess kurtosis</span><b>${fmt(r.kurt,1)} <span class="muted">vs 25.2</span></b></li><li><span>Big days in the history</span><b>${r.big}</b></li>`;
+  chart();
+  if(log){hist.unshift({n:++n,a1,tail:r.tail,big:s[1].model,mem:r.memory,ok});const best=hist.reduce((b,h)=>!b||Math.abs(h.tail-2.92)<Math.abs(b.tail-2.92)?h:b,null);
+    document.getElementById('hist').innerHTML=hist.map(h=>`<tr class="click" data-a="${h.a1}"><td>#${h.n}${h===best&&hist.length>1?' <span class="tag ac">closest</span>':''}</td><td class="n">${Number(h.a1).toFixed(2)}</td><td class="n">${fmt(h.tail)}</td><td class="n">${fmt(h.big,1)}</td><td class="n">${fmt(h.mem)}</td><td><span class="tag ${h.ok===3?'up':''}">${h.ok} / 3</span></td></tr>`).join('');
+    document.querySelectorAll('#hist tr').forEach(t=>t.onclick=()=>{const a=t.dataset.a;document.querySelectorAll('#presets button');a1=a;update(false);const p=(a-LO)/(HI-LO)*100;document.getElementById('hsTh').style.left=p+'%';document.getElementById('hsFill').style.width=p+'%';});}
+}
+function chart(){const r=M.runs[a1],ins=document.getElementById('insight');
+  if(view==='tail'){Plotly.react('tChart',[tr(M.bell,'Bell curve',C.bell,'dot'),tr(M.tail_spx,'S&P 500',C.text),tr({x:r.tail_x,y:r.tail_y},'Herding model',C.herd)],logL(),cfg);
+    ins.textContent=`A straight line means fat tails. Model ${fmt(r.tail)} vs S&P 500 2.92 (lower = more big days).`;}
+  else if(view==='bursts'){Plotly.react('tChart',[{x:M.bursts_spx.x,y:M.bursts_spx.y,name:'S&P 500',mode:'lines',line:{color:C.text,width:1}},{x:r.burst_x,y:r.burst_y,name:'Model',mode:'lines',line:{color:C.herd,width:1},xaxis:'x2',yaxis:'y2'}],
+    base({grid:{rows:2,columns:1,pattern:'independent'},yaxis:{range:[-12,12],gridcolor:C.grid},yaxis2:{range:[-12,12],gridcolor:C.grid},xaxis:{gridcolor:C.grid},xaxis2:{gridcolor:C.grid}}),cfg);
+    ins.textContent=`Wild days bunch up in both. Memory: model ${fmt(r.memory)}, S&P 500 0.20.`;}
+  else if(view==='crash'){const cr=M.crash;Plotly.react('tChart',[{x:cr.day,y:cr.price,name:'Price',mode:'lines',line:{color:C.text,width:2},fill:'tozeroy',fillcolor:'rgba(230,231,237,.05)'},{x:cr.day,y:cr.value,name:'True value',mode:'lines',line:{color:C.bell,dash:'dot'}}],base({yaxis:{gridcolor:C.grid,range:[Math.min(...cr.price)*.9,Math.max(...cr.price)*1.05]},xaxis:{title:'Simulated day',gridcolor:C.grid}}),cfg);
+    ins.textContent='The crowd turns pessimistic and the price falls; value traders pull it back.';}
+  else {price('tChart','All');ins.textContent='108 days beyond 4 sd; a bell curve expects 1.2.';}}
+
+/* STORY */
+const ST=[['The puzzle','Real markets have days a bell curve calls impossible','A day 4 times bigger than usual should almost never happen.',M.spx.big,'days beyond 4 sd since 1950','tail1'],
+ ['The idea','Ants copy each other. So do traders','Ants crowd onto one food source, then switch all at once.',null,'','kirman'],
+ ['The market','500 traders, calm news','Value traders pull the price back; trend chasers copy the crowd.',500,'simulated traders','tail1'],
+ ['Experiment 1','Only value traders: a calm bell curve','The market moves just like its news.',M.fund.big,'days beyond 4 sd','tail0'],
+ ['Experiment 2','No copying: the price runs away','A rise brings more buying, and the price leaves its value for good.',M.runaway_count[0],`of ${M.runaway_count[1]} histories ran away`,'run'],
+ ['Experiment 3','Let them copy: fat tails','Optimism spreads, then collapses.',M.checks.tail_median,'tail exponent (S&P 500 2.92)','tail2'],
+ ['Your guess','More copying: wilder or calmer?','Calmer, surprisingly. Fat tails live at the edge.',M.fit_a1,'the herding strength that fits the S&P 500','sweep'],
+ ['The verdict','Herding explains a lot. Not everything','Fat tails and bursts: yes. Crashes: closer, still rarer. Bigger falls than rises: no.',null,'','tail2']];
+let si=0;
+function story(){document.getElementById('sBack').onclick=()=>show(si-1);document.getElementById('sNext').onclick=()=>show(si+1);
+  addEventListener('keydown',e=>{if(!document.getElementById('story').classList.contains('on'))return;if(e.key==='ArrowRight')show(si+1);if(e.key==='ArrowLeft')show(si-1);});show(0);}
+function show(k){si=Math.max(0,Math.min(7,k));const s=ST[si];
+  document.getElementById('steps').innerHTML=ST.map((t,j)=>`<button class="${j===si?'on':j<si?'done':''}" data-j="${j}">${j<si?'✓ ':''}${j+1} ${t[0]}</button>`).join('');
+  document.querySelectorAll('#steps button').forEach(b=>b.onclick=()=>show(+b.dataset.j));
+  document.getElementById('sOf').textContent=`STEP ${si+1} OF 8`;document.getElementById('sTitle').textContent=s[1];document.getElementById('sBody').textContent=s[2];
+  document.getElementById('sNum').textContent=s[3]==null?'':(typeof s[3]==='number'&&s[3]%1?fmt(s[3]):fmt(s[3],0));document.getElementById('sNumL').textContent=s[4];
+  const r=M.runs['1.08'],el='sChart';
+  if(s[5]==='kirman')Plotly.react(el,[{x:M.kirman.steps,y:M.kirman.count,mode:'lines',line:{color:C.herd,width:1.2},name:'Ants at A'}],base({showlegend:false}),cfg);
+  else if(s[5]==='tail0')Plotly.react(el,[tr(M.bell,'Bell curve',C.bell,'dot'),tr(M.tail_fund,'Value traders only',C.value)],logL(),cfg);
+  else if(s[5]==='tail2')Plotly.react(el,[tr(M.bell,'Bell curve',C.bell,'dot'),tr(M.tail_spx,'S&P 500',C.text),tr({x:r.tail_x,y:r.tail_y},'Herding model',C.herd)],logL(),cfg);
+  else if(s[5]==='run')Plotly.react(el,[{x:M.runaway.day,y:M.runaway.gap,mode:'lines',line:{color:C.chaser,width:2},name:'Price above true value'}],base({yaxis:{tickformat:'+.0%',gridcolor:C.grid}}),cfg);
+  else if(s[5]==='sweep'){const S=M.sweep.filter(x=>x.tail!==null&&x.ran_away<=x.n/2);Plotly.react(el,[{x:S.map(x=>x.a1),y:S.map(x=>x.tail),mode:'lines+markers',line:{color:C.herd,width:2},name:'Tail exponent'}],base({xaxis:{title:'Herding strength',gridcolor:C.grid}}),cfg);}
+  else Plotly.react(el,[tr(M.bell,'Bell curve',C.bell,'dot'),tr(M.tail_spx,'S&P 500',C.text)],logL(),cfg);
+  document.getElementById('sNext').textContent=si===7?'Open the test program →':'Next →';if(si===7)document.getElementById('sNext').onclick=()=>go('test');else document.getElementById('sNext').onclick=()=>show(si+1);}
+
+/* CHECKS */
+function checks(){const rows=[['1 · Kirman’s ants','Match his exact formula',`gap ${M.kirman.tv.toFixed(4)}`,'up','passes','k'],
+  ['2 · No trend chasers','A bell curve',`kurtosis ${M.checks.kurt_median>=0?'+':''}${M.checks.kurt_median.toFixed(3)}`,'up','passes','fk'],
+  ['3 · Tail exponent','About 2.6 to 3',`model ${fmt(M.checks.tail_median)} · S&P 2.92`,'ac','close','ht'],
+  ['4 · Crashes','Within decades',`8-sd fall every ${fmt(M.crash_years.model8,0)} yrs`,'ac','partly','cr'],
+  ['5 · Big days & bursts','Comparable to the S&P 500','memory and worst day','','no pass mark','mem']];
+  document.getElementById('board').innerHTML=rows.map((r,k)=>`<tr class="click" data-k="${k}"><td>${r[0]}</td><td class="muted">${r[1]}</td><td>${r[2]}</td><td><span class="tag ${r[3]}">${r[4]}</span></td></tr>`).join('');
+  const dots=(v,t,col,band)=>Plotly.react('chkChart',[{x:CH.seeds,y:v,mode:'markers',marker:{color:col,size:8},name:'One history'}],base({showlegend:false,shapes:band?[{type:'rect',xref:'paper',x0:0,x1:1,y0:band[0],y1:band[1],fillcolor:'rgba(95,175,138,.08)',line:{width:0}}]:[],yaxis:{title:t,gridcolor:C.grid},xaxis:{title:'History (seed)',gridcolor:C.grid}}),cfg);
+  const open=k=>{document.getElementById('chkT').textContent=rows[k][0];const w=rows[k][5];
+    if(w==='k')Plotly.react('chkChart',[{x:M.kirman.sim.map((_,j)=>j),y:M.kirman.sim,type:'bar',marker:{color:C.herd},name:'Simulation'},{x:M.kirman.exact.map((_,j)=>j),y:M.kirman.exact,mode:'lines',line:{color:C.text},name:'Exact'}],base(),cfg);
+    else if(w==='fk')dots(CH.fund_kurt,'Excess kurtosis',C.value,[-0.176,0.176]);
+    else if(w==='ht')dots(CH.herd_tail,'Tail exponent',C.herd,[2.6,3.0]);
+    else if(w==='mem')dots(CH.herd_memory,'Memory of wild days',C.herd);
+    else{const T=CH.crash.filter(r=>r.sp500!=null);Plotly.react('chkChart',[{x:T.map(r=>r.size),y:T.map(r=>r.model),name:'Model',mode:'lines+markers',line:{color:C.herd}},{x:T.map(r=>r.size),y:T.map(r=>r.sp500),name:'S&P 500',mode:'lines+markers',line:{color:C.text}}],base({yaxis:{type:'log',title:'Years between falls',gridcolor:C.grid},xaxis:{title:'Fall size (sd)',gridcolor:C.grid}}),cfg);}};
+  document.querySelectorAll('#board tr').forEach(t=>t.onclick=()=>open(+t.dataset.k));open(0);}
+overview(); drawn.overview=1; document.querySelector('[data-p="overview"]').classList.add('on');document.querySelectorAll('[data-p="overview"]').forEach(e=>e.classList.add('on'));
+</script>
+</body>
+</html>

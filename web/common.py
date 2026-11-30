@@ -39,14 +39,16 @@ _NAMES = {"fundamentalists": ("Value traders only", "trade on the true value", "
 # Dark colors from the readability audit (Nov 2026, docs/redesign/README.md): every chart line at least
 # 3:1 against the chart, and herding, the bell curve and value traders told apart in colorblind views.
 PALETTES = {
-    "dark": dict(REAL="#F2F4F8", BELL="#737A87", UP="#34D399", DOWN="#FF7A6B", GRID="#2E2E2E",
-                 CARD="#050505", MUTED="#A29F98", BG="#000000", TEXT2="#C9C6BF", GUIDE="#8A8D99",
-                 SHADE_MID="#9AA3B5", SHADE_LOW="#7A8496", FAINT="rgba(255,255,255,0.04)",
-                 OK_FILL="rgba(52,211,153,0.08)", DOWN_FILL="rgba(255,122,107,0.10)",
-                 UP_FILL="rgba(52,211,153,0.10)", HERD_FILL="rgba(242,167,218,0.10)",
-                 TEMPLATE="plotly_dark", BUTTON="#FFA028", BUTTON_TEXT="#000000", CHIP_TEXT="#000000",
-                 ACCENT="#FFA028", PANEL="#0D0D0D", LINE="#4A4A4A",
-                 MIXC=dict(fundamentalists="#3D9BE0", chartists="#E66A1F", herding="#F2A7DA"),
+    # the dashboard redesign (29 Nov 2026, docs/redesign/dashboard.html): near-black with graphite panels and
+    # light-gray text; orange only for the site's own frame; every pair checked for readability (tests)
+    "dark": dict(REAL="#E6E7ED", BELL="#737A87", UP="#5FAF8A", DOWN="#D9666D", GRID="#18191E",
+                 CARD="#0B0B0E", MUTED="#95969E", BG="#020203", TEXT2="#C9CBD3", GUIDE="#8A8D99",
+                 SHADE_MID="#9AA3B5", SHADE_LOW="#7A8496", FAINT="rgba(255,255,255,0.03)",
+                 OK_FILL="rgba(95,175,138,0.08)", DOWN_FILL="rgba(217,102,109,0.10)",
+                 UP_FILL="rgba(95,175,138,0.10)", HERD_FILL="rgba(211,162,193,0.10)",
+                 TEMPLATE="plotly_dark", BUTTON="#E6E7ED", BUTTON_TEXT="#020203", CHIP_TEXT="#000000",
+                 ACCENT="#FFA028", PANEL="#0B0B0E", LINE="#2C2E34", BLUE="#8C9DBD",
+                 MIXC=dict(fundamentalists="#7F9BC4", chartists="#C98A5E", herding="#D3A2C1"),
                  PICK=["#F2F2F5", "#F0E442", "#4FD1C5", "#FF9F7F", "#C084FC", "#93C5FD"]),
 }
 # line styles for lines told apart by color alone (the Compare page's markets): a second cue for
@@ -92,6 +94,98 @@ def __getattr__(name):
 SITE_SCRIPT = """<script>
 (function () {
   const doc = window.document;
+  // The number tick (dashboard redesign, 29 Nov 2026), in the style of a trading terminal: a number named with
+  // data-k that changes between two redraws scrambles its digits for about 0.4 s, then shows the real value with a
+  // short flash (green if it went up, red if down). Clicking any .num ticks it once. Only the drawing changes: the
+  // text it settles on is always the page's own. Off for visitors who ask for reduced motion.
+  if (!window.__numTick) {
+    window.__numTick = true;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const seen = {};
+    function tick(el, dir) {
+      const text = el.dataset.final || el.textContent;
+      el.dataset.final = text;
+      if (still || el._t) return;
+      let f = 0;
+      el._t = setInterval(() => {
+        f += 1;
+        el.textContent = f < 9 ? text.replace(/[0-9]/g, () => Math.floor(Math.random() * 10)) : text;
+        if (f >= 9) {
+          clearInterval(el._t); el._t = null;
+          el.classList.remove("t-up", "t-dn", "t-eq"); void el.offsetWidth;
+          el.classList.add(dir > 0 ? "t-up" : dir < 0 ? "t-dn" : "t-eq");
+          setTimeout(() => el.classList.remove("t-up", "t-dn", "t-eq"), 700);
+        }
+      }, 45);
+    }
+    function scan() {
+      doc.querySelectorAll("[data-k]").forEach(el => {
+        if (el._t) return;
+        const text = el.textContent, key = el.dataset.k, before = seen[key];
+        seen[key] = text;
+        if (before === undefined || before === text) return;
+        const a = parseFloat(before.replace(/[^0-9.\-]/g, "")), b = parseFloat(text.replace(/[^0-9.\-]/g, ""));
+        tick(el, isNaN(a) || isNaN(b) ? 0 : Math.sign(b - a));
+      });
+    }
+    let timer = null;
+    new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(scan, 120); })
+      .observe(doc.body, {childList: true, subtree: true, characterData: true});
+    doc.addEventListener("click", ev => {
+      const n = ev.target.closest && ev.target.closest(".num");
+      if (n) tick(n, 0);
+    }, true);
+    // The mock-up's motion (dashboard.html), site-wide: a soft glow under the mouse on cards, a thin orange line
+    // that shows how far down the page you are, Start's sections fading in as they come into view, and their
+    // numbers counting up once. All of it only draws; reduced motion turns it off.
+    const SPOT = ".card, .crowd, .step3, .st-key-hero, .st-key-ready, .st-key-chart_card, .st-key-quote_card, " +
+                 ".st-key-settings_card, [class*='st-key-runcard_'], [class*='st-key-data_']";
+    const REVEAL = ".sec, .ev, .wait, .step3, .st-key-ready";
+    const bar = doc.createElement("div");
+    bar.id = "sprog"; doc.body.appendChild(bar);
+    doc.addEventListener("scroll", ev => {
+      const t = ev.target === doc ? doc.scrollingElement : ev.target;
+      if (!t || t.scrollHeight <= t.clientHeight + 4) return;
+      bar.style.transform = "scaleX(" + (t.scrollTop / (t.scrollHeight - t.clientHeight)) + ")";
+    }, true);
+    doc.addEventListener("mousemove", ev => {
+      const c = ev.target.closest && ev.target.closest(".spot");
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      c.style.setProperty("--mx", (ev.clientX - r.left) + "px");
+      c.style.setProperty("--my", (ev.clientY - r.top) + "px");
+    }, {passive: true});
+    function countUp(el) {
+      const m = (el.dataset.final || el.textContent).match(/^([0-9][0-9,]*(?:[.][0-9]+)?)(.*)$/);
+      if (!m) return;
+      const final = m[0], end = parseFloat(m[1].replace(/,/g, "")), dec = (m[1].split(".")[1] || "").length, t0 = performance.now();
+      el.dataset.final = final;
+      setTimeout(() => { el.textContent = final; }, 1000);   // the real value is always there after 1 s
+      (function f(t) { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = k < 1 ? (end * e).toLocaleString("en-US", {minimumFractionDigits: dec, maximumFractionDigits: dec}) + m[2] : final;
+        if (k < 1) requestAnimationFrame(f); })(t0);
+    }
+    // shown once it is on screen; checked from positions on every scroll (no IntersectionObserver: browsers pause
+    // it in background tabs, which left sections invisible), and everything is shown at once if the page is hidden
+    function show(el) { if (el.classList.contains("in")) return; el.classList.add("in"); el.querySelectorAll(".num").forEach(countUp); }
+    function reveal() {
+      doc.querySelectorAll(".rv:not(.in)").forEach(el => {
+        if (doc.hidden || el.getBoundingClientRect().top < window.innerHeight * 0.92) show(el);
+      });
+    }
+    doc.addEventListener("scroll", reveal, true);      // straight away: animation frames can be paused
+    doc.addEventListener("visibilitychange", reveal);
+    function decorate() {
+      doc.querySelectorAll(SPOT).forEach(el => el.classList.add("spot"));
+      if (still) return;
+      doc.querySelectorAll(REVEAL).forEach(el => { if (el.dataset.rv) return; el.dataset.rv = "1"; el.classList.add("rv"); });
+      reveal();
+      setTimeout(reveal, 300);
+    }
+    new MutationObserver(() => setTimeout(decorate, 60)).observe(doc.body, {childList: true, subtree: true});
+    decorate();
+    scan();
+  }
   if (!window.__jumpLinks) {         // links like "Jump to the model controls": Streamlit swallows
     window.__jumpLinks = true;        // same-page #links, so scroll to the target here
     doc.addEventListener('click', (ev) => {
@@ -127,13 +221,12 @@ def nav_numbers(paths=()):
 
 def cta_links(page_title):
     """The links under the tape on a page called page_title: a list of (key, page file, label, icon).
-    The Start here page points to the Story (the first thing to read); every other page but the
-    Test program points to the Test program; every page but Start here also links back to the list
+    Start here has none (its "Start the story" button is in the Ready card at its end); every other page but
+    the Test program points to the Test program; every page but Start here also links back to the list
     of words used on the site."""
     links = []
-    if page_title == "Start here":
-        links.append(("cta", "web/page_story.py", "Start the story", ":material/auto_stories:"))
-    elif page_title != TEST_PROGRAM:
+    # Start here has no button up top since the dashboard redesign: "Start the story" is in its Ready card at the end
+    if page_title not in ("Start here", TEST_PROGRAM):
         links.append(("cta", "web/page_explore.py", "Open the test program",
                       ":material/play_arrow:"))
     if page_title != "Start here":
@@ -146,38 +239,60 @@ def css(paths=()):
     p = pal()
     a, line, chip = p["ACCENT"], p["LINE"], p["CHIP_TEXT"]
     return f"""<style>
-    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
     .block-container {{padding-top: 3.6rem; padding-bottom: 4rem; max-width: 1280px}}
 
     /* keyboard focus: a clear amber ring on anything you can tab to */
     :is(button, a, input, [role="tab"], [role="option"], [tabindex]):focus-visible {{outline: 2px solid {a} !important;
         outline-offset: 2px}}
 
-    /* headings: monospace, like a terminal screen title; sentence case stays, so they read easily */
-    h1 {{font-family: {MONO} !important; font-size: 1.6rem !important; font-weight: 600 !important;
-        letter-spacing: -.01em; margin-bottom: .2rem !important}}
+    /* headings (dashboard redesign): plain Inter, bold and tight; orange only marks them (the cursor, the square) */
+    h1 {{font-family: Inter, sans-serif !important; font-size: 2rem !important; font-weight: 700 !important;
+        letter-spacing: -.025em; line-height: 1.12 !important; margin-bottom: .3rem !important}}
     h1::after {{content: ""; display: inline-block; width: .55em; height: 1em; margin-left: .25em;
         vertical-align: -.12em; background: {a}; animation: blink 1.1s steps(1) 4}}
     @keyframes blink {{50% {{opacity: 0}}}}
     @media (prefers-reduced-motion: reduce) {{h1::after {{animation: none}}}}
-    h2 {{font-family: {MONO} !important; font-size: 1.02rem !important; font-weight: 600 !important;
-        color: {a} !important; margin-top: 1rem !important; padding: 0 0 .35rem !important;
+    h2 {{font-family: Inter, sans-serif !important; font-size: 1.08rem !important; font-weight: 600 !important;
+        color: {p['REAL']} !important; margin-top: 1.2rem !important; padding: 0 0 .4rem !important;
         border-bottom: 1px solid {line}}}
-    h2::before {{content: "■  "; content: "■  " / ""; font-size: .8em}}
+    h2::before {{content: "■  "; content: "■  " / ""; font-size: .7em; color: {a}}}
     h3 {{font-family: {MONO} !important; font-size: .92rem !important; font-weight: 600 !important;
-        text-transform: uppercase; letter-spacing: .08em; color: {a} !important}}
+        text-transform: uppercase; letter-spacing: .1em; color: {a} !important}}
     p, li {{line-height: 1.65}}
     hr {{margin: 1.6rem 0 !important; border-color: {line} !important}}
 
-    /* the frame: square panels, thin lines */
-    [data-testid="stSidebar"] {{border-right: 1px solid {line}}}
+    /* the frame: graphite cards with soft corners (dashboard redesign) */
+    /* bordered containers are rounded by the theme's baseRadius (.streamlit/config.toml) */
+    [data-testid="stExpander"] details {{border-radius: 14px !important; border-color: #1E1F24 !important;
+        background: {p['PANEL']}}}
+    button {{border-radius: 10px !important}}
+    /* the icon rail: Streamlit's sidebar, narrow, an icon over a short label, the open page marked in orange */
+    [data-testid="stSidebar"] {{border-right: 1px solid {line}; background: {p['BG']}}}
+    /* slim at every size; on phones Streamlit lays it over the page, so it can still be closed there */
+    [data-testid="stSidebar"][aria-expanded="true"], [data-testid="stSidebar"] {{width: 96px !important; min-width: 96px !important;
+        max-width: 96px !important}}
+    [data-testid="stSidebarResizeHandle"] {{display: none !important}}
+    @media (min-width: 768px) {{[data-testid="stSidebarCollapseButton"] {{display: none !important}}}}
+    [data-testid="stSidebarHeader"] {{justify-content: center; padding: 14px 0 6px !important; height: auto !important;
+        flex-direction: column; align-items: center; gap: 5px}}
+    [data-testid="stSidebarHeader"]::after {{content: "HerdCast"; font: 700 10.5px {MONO}; letter-spacing: .04em; color: {a}}}
+    [data-testid="stSidebarHeader"]::before {{content: "H"; display: grid; place-items: center; width: 38px; height: 38px;
+        border-radius: 11px; background: {a}; color: {chip}; font: 700 16px {MONO}}}
+    [data-testid="stSidebarNavItems"] {{padding: 6px 10px !important}}
+    [data-testid="stSidebarNavLink"] {{flex-direction: column !important; align-items: center !important; gap: 3px !important;
+        padding: 9px 2px 7px !important; border-radius: 12px !important; height: auto !important; margin: 2px 0 !important}}
+    [data-testid="stSidebarNavLink"] p {{font-size: .78rem !important; text-align: center; line-height: 1.2; white-space: normal}}
+    [data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] {{font-size: 1.35rem !important}}
+    [data-testid="stSidebarNavLink"][aria-current="page"] {{background: #121216 !important; box-shadow: inset 3px 0 0 {a}}}
+    [data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] {{color: {a} !important}}
     /* control labels: amber monospace, but in normal case so they read like a sentence and Greek
        letters stay themselves (uppercase turned ε into Ε) */
     [data-testid="stWidgetLabel"] p {{font-family: {MONO}; font-size: .82rem !important; letter-spacing: .02em;
         color: {a}}}
     [data-testid="stTab"] p {{font-family: {MONO}; font-size: .8rem !important; text-transform: uppercase;
         letter-spacing: .06em}}
-    [data-testid="stPlotlyChart"], [data-testid="stDataFrame"] {{border: 1px solid {line}; border-radius: 2px}}
+    [data-testid="stPlotlyChart"], [data-testid="stDataFrame"] {{border: 1px solid #1E1F24; border-radius: 14px; background: {p['PANEL']}}}
     [data-testid="stPlotlyChart"] {{padding: 4px}}
 
     /* top navigation: numbered keys in the order a beginner should visit the pages */
@@ -199,9 +314,9 @@ def css(paths=()):
     /* the tape: one slim strip with the three saved indexes, a hairline under it (redesign, Nov 2026:
        no box, so the page starts with the content, not a panel) */
     .tape {{display: flex; align-items: center; gap: 4px 16px; font-family: {MONO};
-        font-size: .8rem; padding: 0; margin: 0; border-bottom: 1px solid {line};
-        font-variant-numeric: tabular-nums}}
-    .tape .brand {{color: {a}; font-weight: 700; letter-spacing: .06em; white-space: nowrap}}
+        font-size: .8rem; padding: 0 0 0 16px; margin: 0 0 .5rem; border: 1px solid #1E1F24; border-radius: 12px;
+        background-color: {p['PANEL']}; overflow: hidden; font-variant-numeric: tabular-nums}}
+    .tape .brand {{color: {a}; font-weight: 700; letter-spacing: .08em; white-space: nowrap}}
     .tape .pg {{color: {p['TEXT2']}; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap}}
     /* the market board: tiles that scroll sideways, paused by hovering (redesign mock-up, 28 Nov) */
     .board {{flex: 1; min-width: 0; overflow: hidden;
@@ -217,8 +332,8 @@ def css(paths=()):
     .mt img {{grid-row: 1 / 3; grid-column: 2; align-self: center}}
     .mt .v {{font-size: .9rem; color: {p['REAL']}; white-space: nowrap}}
     .mt .pill {{font-size: .78rem; margin-left: 4px}}
-    .news {{display: flex; align-items: center; gap: 12px; padding: 5px 0; margin: 0 0 .7rem;
-        border-bottom: 1px solid {line}; font-size: .86rem; overflow: hidden}}
+    .news {{display: flex; align-items: center; gap: 12px; padding: 2px 4px; margin: 0 0 1rem;
+        font-size: .86rem; overflow: hidden; color: {p['MUTED']}}}
     .news .tag {{font-family: {MONO}; font-weight: 700; font-size: .78rem; letter-spacing: .1em;
         background: {a}; color: {chip}; padding: 1px 6px; border-radius: 3px}}
     .news .hls {{position: relative; flex: 1; height: 1.4em; min-width: 0}}
@@ -229,7 +344,19 @@ def css(paths=()):
         .news .hl:first-child {{opacity: 1}}}}
     @media (max-width: 640px) {{.news .cnt, .tape .pg {{display: none}}}}
 
-    .num {{font-family: {MONO}; font-variant-numeric: tabular-nums}}
+    .num {{font-family: {MONO}; font-variant-numeric: tabular-nums; border-radius: 4px; transition: background .6s, color .6s}}
+    .num.t-up {{background: rgba(95,175,138,.28); color: #BFF0D6}}
+    .num.t-dn {{background: rgba(217,102,109,.28); color: #FFD0D3}}
+    .num.t-eq {{background: rgba(140,157,189,.22)}}
+    /* the mock-up's motion (SITE_SCRIPT adds the classes): glow under the mouse, scroll line, sections fading in */
+    .spot {{position: relative}}
+    .spot::after {{content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: radial-gradient(280px circle at var(--mx, -999px) var(--my, -999px), rgba(140,157,189,.10), transparent 60%)}}
+    #sprog {{position: fixed; top: 0; left: 0; right: 0; height: 2px; background: {a}; transform-origin: 0 50%;
+        transform: scaleX(0); z-index: 999999; pointer-events: none}}
+    .rv {{opacity: 0; transform: translateY(16px); transition: opacity .55s cubic-bezier(.2,.8,.2,1), transform .55s cubic-bezier(.2,.8,.2,1)}}
+    .rv.in {{opacity: 1; transform: none}}
+    @media (prefers-reduced-motion: reduce) {{.rv {{opacity: 1; transform: none; transition: none}}}}
     .muted {{color: {p['MUTED']}; font-size: .86rem}}
     .lead {{color: {p['TEXT2']}; max-width: 760px; margin-bottom: .8rem; font-size: 1.02rem}}
     .hint {{color: {p['MUTED']}; font-size: .86rem; margin: .1rem 0 .7rem}}
@@ -376,7 +503,7 @@ def board_html(tiles, headlines, page_title=""):
         cells.append(f"<div class='mt' title='{t['name']}: last saved close and its change that day'>"
                      f"<span class='n'>{t['name'].upper()}<small>{t['group'][:-1].upper() if t['group'] != 'Indexes' else 'INDEX'}</small></span>"
                      f"{spark_img(t['spark'], col)}"
-                     f"<span class='v'>{ex.price_text(t['last'])} <span class='pill' style='color:{col}'>"
+                     f"<span class='v'><span class='num' data-k='board-{t['name']}'>{ex.price_text(t['last'])}</span> <span class='pill' style='color:{col}'>"
                      f"{'▲' if up else '▼'} {abs(t['change']):.2%}</span></span></div>")
     row = "".join(cells)
     copy = row.replace("<div class='mt'", "<div class='mt' aria-hidden='true'")
@@ -387,7 +514,7 @@ def board_html(tiles, headlines, page_title=""):
     pg = f"<span class='pg'>▸ {page_title}</span>" if page_title else ""
     return (f"<style>@keyframes hl {{0% {{opacity:0}} {show * .08:.3f}% {{opacity:1}} {show * .92:.3f}% {{opacity:1}} "
             f"{show:.3f}% {{opacity:0}} 100% {{opacity:0}}}} .news .hl {{animation: hl {n * 6}s infinite}}</style>"
-            f"<div class='tape'><span class='brand'>HERDING</span>{pg}"
+            f"<div class='tape'><span class='brand'>HERDCAST</span>{pg}"
             f"<div class='board'><div class='mrow'>{row}{copy}</div></div></div>"
             + (f"<div class='news'><span class='tag'>TOP</span><div class='hls'>{news}</div>"
                f"<span class='cnt'>THE DOW'S BIGGEST DAYS</span></div>" if headlines else ""))

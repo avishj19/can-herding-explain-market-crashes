@@ -37,3 +37,15 @@ checks = {"seeds": nums["recipe"]["seeds"],
 p = pathlib.Path(__file__).parent / "board.js"
 p.write_text(p.read_text() + "window.CHECKS = " + json.dumps(checks) + ";\n")
 print("checks:", len(checks["seeds"]), "histories,", len(crash), "crash sizes")
+
+# --- the Sources page's timeline: first and last date of every saved data file ---
+spans = []
+for label, f, src in [("S&P 500 (from 1950)", "sp500_daily.csv", "Yahoo Finance"), ("S&P 500 (from 1928)", "sp500_daily_from_1928.csv", "Yahoo Finance"),
+                      ("Nasdaq-100", "nasdaq100_daily.csv", "Yahoo Finance"), ("Dow Jones", "dow_jones_daily_from_1896.csv", "MeasuringWorth"),
+                      ("5 stocks (MSFT, DIS, HD, NKE, HON)", "stocks/MSFT.csv", "Yahoo Finance"),
+                      ("Brent oil", "commodities/oil_brent.csv", "FRED"), ("Gold", "commodities/gold.csv", "Yahoo Finance"),
+                      ("Copper", "commodities/copper.csv", "Yahoo Finance")]:
+    rows = [r for r in csv.DictReader(open(ROOT / "data" / f)) if r["Close"] not in ("", ".")]
+    spans.append({"label": label, "source": src, "start": rows[0]["Date"], "end": rows[-1]["Date"], "days": len(rows)})
+p.write_text(p.read_text() + "window.SPANS = " + json.dumps(spans) + ";\n")
+print("spans:", [(s["label"], s["start"]) for s in spans])

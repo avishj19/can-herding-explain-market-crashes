@@ -17,7 +17,7 @@ import streamlit as st
 # "no attribute KIRMAN_PASS", Nov 2026) until someone rebooted it by hand.
 SITE_MODULES = ["herding.checks", "herding.stats", "herding.model", "herding.market_data",
                 "herding.calibrate", "herding.experiments",
-                "herding.kirman", "herding.explore", "web.common", "web.crowd",
+                "herding.kirman", "herding.explore", "web.common", "web.crowd", "web.herd_slider", "web.start_hero",
                 "web.page_compare", "web.page_findings"]   # drawn inside the Checks page
 
 
@@ -50,8 +50,8 @@ def reload_if_changed(names=SITE_MODULES):
 # half a second on a fresh server: pandas, numba, the model), so the navigation bar can show while
 # the rest loads. TEST_PROGRAM must equal web.common.TEST_PROGRAM (tests/test_web_style.py checks).
 TEST_PROGRAM = "Test program"
-st.set_page_config(page_title="Herding and market crashes", page_icon="📉", layout="wide",
-                   initial_sidebar_state="auto")   # open on wide screens; "expanded" covered the page on phones
+st.set_page_config(page_title="HerdCast", page_icon="📉", layout="wide",
+                   initial_sidebar_state="auto")   # the rail: open on wide screens; on phones behind the ☰ button
 PAGES = [
     st.Page("web/page_guide.py", title="Start here", icon=":material/home:", default=True),
     st.Page("web/page_story.py", title="Story", icon=":material/auto_stories:"),
@@ -59,7 +59,7 @@ PAGES = [
     st.Page("web/page_checks.py", title="Checks", icon=":material/fact_check:"),
     st.Page("web/page_sources.py", title="Sources", icon=":material/menu_book:"),
 ]
-nav = st.navigation(PAGES, position="top")
+nav = st.navigation(PAGES, position="sidebar")   # the icon rail on the left (dashboard redesign)
 
 reload_if_changed()
 from web import common  # noqa: E402  (after the reload, so this is the current copy)

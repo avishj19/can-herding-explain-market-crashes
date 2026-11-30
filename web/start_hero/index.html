@@ -1,0 +1,365 @@
+<!doctype html>
+<!-- The top of the Start page (redesign, 29 Nov 2026): the approved mock-up's "hero" (docs/redesign/refocus.html:
+     headline, herding slider, three numbers, the replay of the biggest fall, and two chart tabs) as a Streamlit
+     component. Everything here runs in the browser (no Streamlit reruns), so the slider glides and the hover
+     labels follow the mouse. web/start_hero.py sends: data (the numbers of explore.hero_numbers(), drawn as they
+     are), c (the site's colors, web.common.pal()) and facts (three numbers worked out in Python). The frame
+     sets its own height with Streamlit.setFrameHeight, so nothing is clipped when the two columns stack. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* the colors are set by the script from the site's palette (:root --text, --muted, ...) */
+:root{--r:14px;--ease:cubic-bezier(.2,.8,.2,1);--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;color:var(--text);font:13.5px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);position:relative;overflow:hidden}
+.card.spot::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(280px circle at var(--mx,-999px) var(--my,-999px),rgba(140,157,189,.09),transparent 60%)}
+.muted{color:var(--muted)}
+.t{border-bottom:1px dotted var(--orange);cursor:help;position:relative}
+.t:hover::after,.t:focus::after{content:attr(data-d);position:absolute;left:0;top:135%;z-index:30;width:250px;background:var(--panel2);border:1px solid var(--line2);
+  border-radius:8px;padding:8px 10px;font:12px/1.45 Inter;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.5);letter-spacing:0;text-transform:none}
+.t.up:hover::after,.t.up:focus::after{top:auto;bottom:135%}
+.chip2{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:3px 10px;color:var(--muted)}
+.chip2 i{font-style:normal;margin-right:4px}
+.chip2.ok i{color:var(--up)} .chip2.mid i{color:var(--accent)} .chip2.no i{color:var(--down)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line2);border-radius:8px;padding:3px 9px;font-size:12px;color:var(--muted);transition:all .15s}
+.chip:hover{color:var(--text);border-color:var(--accent)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
+details{margin-top:12px}
+summary{cursor:pointer;font-size:12.5px;color:var(--accent);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'▸ '} details[open] summary::before{content:'▾ '}
+details li,details p{color:var(--muted);font-size:13px}
+.num{cursor:pointer;border-radius:4px;padding:0 2px;margin:0 -2px;transition:background .6s var(--ease)}
+.num.t-up{background:rgba(95,175,138,.28);color:var(--text)}
+.num.t-dn{background:rgba(217,102,109,.28);color:var(--text)}
+.num.t-eq{background:rgba(140,157,189,.22)}
+.kick{font:600 11px var(--mono);letter-spacing:.14em;color:var(--orange)}
+.exp{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:26px;padding:26px}
+@media (max-width:900px){.exp{grid-template-columns:1fr;padding:18px}}
+.exp h1{margin:6px 0 8px;font-size:clamp(28px,3.4vw,42px);line-height:1.08;letter-spacing:-.025em;font-weight:700}
+.lede{color:var(--muted);font-size:15.5px;margin:0 0 16px;max-width:46ch}
+.knobq{font-weight:600;font-size:15px;margin:18px 0 4px}
+.stops{position:relative;margin:14px 4px 4px}
+.stops input{width:100%;accent-color:var(--herd);height:28px;cursor:pointer}
+.stops .lab{display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--dim);margin-top:2px}
+.stops .lab span{width:0;display:flex;justify-content:center;white-space:nowrap;cursor:pointer;transition:color .2s var(--ease)}
+.stops .lab span.on{color:var(--text)}
+.reads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.rd{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2)}
+.rd .k{font-size:11px;color:var(--muted)}.rd .v{font:600 clamp(16px,1.7vw,22px) var(--mono);margin-top:2px;white-space:nowrap}.rd .s{font-size:11px;color:var(--dim)}
+.say{margin-top:14px;font-size:14px;line-height:1.55;min-height:3.2em;transition:opacity .25s var(--ease)}
+.strip{position:relative}.strip h5{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--muted);display:flex;gap:8px;align-items:center}
+.strip canvas{width:100%;height:170px;display:block;cursor:crosshair;touch-action:pan-y}
+.strip+.strip{margin-top:14px}
+.hov{position:absolute;pointer-events:none;z-index:5;min-width:150px;padding:8px 11px;border-radius:9px;
+  background:rgba(10,11,14,.94);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.45);
+  opacity:0;transform:translateY(4px);transition:opacity .16s var(--ease),transform .16s var(--ease),left .09s linear,top .09s linear}
+.hov.on{opacity:1;transform:none}
+.hov .d{font:500 11px var(--mono);color:var(--dim);letter-spacing:.04em}
+.hov .m{font:700 22px var(--mono);line-height:1.15;margin-top:2px;font-variant-numeric:tabular-nums}
+.hov .b{font-size:11.5px;color:var(--muted);margin-top:3px}
+.hov .e{font-size:12px;color:var(--text);margin-top:5px;max-width:260px;line-height:1.35}
+.viewtabs{display:flex;gap:4px;margin:0 0 10px;padding:3px;border:1px solid var(--line);border-radius:10px;width:max-content;max-width:100%;flex-wrap:wrap}
+.viewtabs button{padding:5px 12px;border-radius:7px;font-size:12px;color:var(--muted);transition:background .2s var(--ease),color .2s var(--ease)}
+.viewtabs button.on{background:rgba(255,255,255,.07);color:var(--text)}
+.views{position:relative}.views>div{transition:opacity .3s var(--ease)}
+.views>div.off{opacity:0;pointer-events:none;position:absolute;inset:0 0 auto 0;visibility:hidden}
+#rp{display:grid;grid-template-columns:1fr;gap:10px}
+#rpDots{width:100%;aspect-ratio:25/10;display:block}
+#rpPx{width:100%;height:130px;display:block}
+.rpn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rpn>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.rpn .k{font-size:11px;color:var(--muted)}.rpn .v{font:700 24px var(--mono);font-variant-numeric:tabular-nums;transition:color .25s var(--ease)}
+@media (max-width:520px){.rpn .v{font-size:16px;overflow-wrap:anywhere}}
+.rpend{font-size:13px;color:var(--muted);opacity:0;transition:opacity .5s var(--ease);min-height:38px}.rpend.on{opacity:1}
+.rpend b{color:var(--text)}
+.watchbtn{margin-top:12px;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;cursor:pointer;flex-wrap:wrap;
+  border:1px solid rgba(217,102,109,.55);background:rgba(217,102,109,.10);color:var(--text);font:600 13.5px Inter,system-ui,sans-serif;
+  transition:transform .18s var(--ease),background .18s var(--ease)}
+.watchbtn:hover{transform:translateY(-1px);background:rgba(217,102,109,.18)}
+@keyframes pulseRed{0%{box-shadow:0 0 0 0 rgba(217,102,109,.45)}100%{box-shadow:0 0 0 18px rgba(217,102,109,0)}}
+.hero.alarm{animation:pulseRed .9s var(--ease) 2}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.hov{transform:none}}
+</style></head>
+<body>
+<div class="card spot hero" id="hero" style="visibility:hidden"><div class="exp">
+  <div>
+    <div class="kick">HERDCAST · THE EXPERIMENT</div>
+    <h1>Can traders copying each other cause a stock market crash?</h1>
+    <p class="lede">The model is a market of 500 traders. Its only news is bell-curve news: mostly small, never extreme.
+      You set one thing: how strongly the <span class="t" tabindex="0" data-d="Trend chasers (economists call them chartists): traders who follow the price trend and copy the crowd's mood.">trend chasers</span>
+      copy each other's mood (<span class="t" tabindex="0" data-d="Herding strength (a1 in the model's equations): how strongly trend chasers copy each other's mood.">herding strength</span>).</p>
+    <div class="knobq">Move the slider. Start with herding off.</div>
+    <div class="stops"><input type="range" id="xs" min="0" max="5" step="1" value="0" aria-label="Herding strength">
+      <div class="lab" id="xl"></div></div>
+    <div class="reads">
+      <div class="rd"><div class="k">Big days (over 4 sd)</div><div class="v num" id="rBig">-</div><div class="s">S&amp;P 500: <b id="rBigS"></b> · bell curve: <b id="rBell"></b></div></div>
+      <div class="rd"><div class="k">Biggest fall</div><div class="v num" id="rWorst">-</div><div class="s">S&amp;P 500: <b id="rWorstS"></b></div></div>
+      <div class="rd"><div class="k">Close to the S&amp;P 500?</div><div class="v" id="rLike">-</div><div class="s">big days within 20% of it</div></div>
+    </div>
+    <div class="say" id="say" aria-live="polite"></div>
+    <button class="watchbtn" id="watchBtn">▶ Play the biggest fall <span class="muted" style="font-weight:400;font-size:12px">at this herding strength</span></button>
+    <details><summary>The short answer: partly</summary>
+      <div class="chips" style="margin:10px 0 4px"><span class="chip2 ok"><i>✓</i>Big days come about as often as in the S&amp;P 500</span>
+      <span class="chip2 ok"><i>✓</i>Wild days come in bursts</span><span class="chip2 mid"><i>≈</i>Crashes happen, but less often</span>
+      <span class="chip2 no"><i>✗</i>In the S&amp;P 500 big falls are bigger than big rises; in the model they are not</span></div><ul>
+      <li>Herding alone makes the model about as wild as the S&amp;P 500.</li>
+      <li id="shortWait"></li>
+      <li>The model was fitted to the S&amp;P 500, so part of the match is by design.</li></ul></details>
+  </div>
+  <div>
+    <div class="viewtabs" role="tablist"><button class="on" data-v="charts" role="tab" aria-selected="true" id="tabC"></button><button data-v="replay" role="tab" aria-selected="false">The biggest fall, day by day</button></div>
+    <div class="views"><div id="vCharts">
+      <div class="strip"><h5><i class="dot" style="background:var(--herd)"></i><span id="sTitleM">Pretend market</span><span class="muted" id="sSubM" style="margin-left:auto;font-weight:400;font-size:11px"></span></h5><canvas id="stM" role="img" aria-label="The model's daily moves, in sd"></canvas><div class="hov" id="hovM"></div></div>
+      <div class="strip"><h5><i class="dot" style="background:var(--text)"></i><span id="sTitleS"></span><span class="muted" style="margin-left:auto;font-weight:400;font-size:11px">point at any day to read it</span></h5><canvas id="stS" role="img" aria-label="The S&amp;P 500's daily moves, in sd"></canvas><div class="hov" id="hovS"></div></div>
+      <div class="muted" style="font-size:11.5px;margin-top:8px">Across: <span id="capYears"></span> years. Up: each day's move in <span class="t up" tabindex="0" data-d="Standard deviation (sd): the usual size of a day's move. A 4-sd day moves four times as much as usual.">sd</span>, on the same scale for both.
+        The band shows calm and wild spells: twice the usual move over the surrounding half-year. Dots: big days (over 4 sd); where several fall close together, one dot stands for them. Dashed lines: 4 sd.
+        The scale is squeezed above 4 sd, with marks at 10 and 20. The <span id="capDays"></span> days are thinned to about <span id="capPts"></span> points, keeping the biggest.</div>
+    </div>
+    <div id="vReplay" class="off"><div id="rp">
+      <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:13px" id="rpTitle">The biggest fall</b><span class="muted num" style="margin-left:auto;font-size:12px" id="rpDay"></span></div>
+      <canvas id="rpDots" role="img" aria-label="500 traders: value traders, trend chasers buying, trend chasers selling"></canvas>
+      <div class="legend"><span><i class="dot" style="background:var(--value)"></i>Value traders</span><span><i class="dot" style="background:var(--up)"></i>Optimists (trend chasers who buy)</span><span><i class="dot" style="background:var(--down)"></i>Pessimists (trend chasers who sell)</span></div>
+      <canvas id="rpPx" aria-hidden="true"></canvas>
+      <div class="rpn"><div><div class="k">Trend chasers</div><div class="v" id="rpZ">-</div></div>
+        <div><div class="k">The crowd's mood</div><div class="v" id="rpMood">-</div></div>
+        <div><div class="k">Price vs true value</div><div class="v" id="rpGap">-</div></div></div>
+      <div class="rpend" id="rpEnd"></div>
+      <div class="chips"><button class="chip" id="rpAgain">↺ Play again</button><button class="chip" id="rpBack">Show the charts</button></div>
+    </div></div></div>
+  </div>
+</div></div>
+<script>
+(function () {
+  const send = (type, extra) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, extra), "*");
+  const $ = id => document.getElementById(id);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let built = null, A = null;
+
+  // ---- the site's colors (web.common.pal(), sent by the page): page-wide CSS variables, and a plain object for canvases
+  const hex2 = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  function setColors(c) {
+    const s = document.documentElement.style;
+    const vars = {text: c.text, muted: c.muted, dim: c.dim, accent: c.accent, orange: c.orange, up: c.up, down: c.down,
+      value: c.value, chaser: c.chaser, herd: c.herd, panel: c.panel, line2: c.line,
+      panel2: hex2(c.text, .05), line: hex2(c.text, .08)};
+    for (const k in vars) s.setProperty("--" + k, vars[k]);
+  }
+  const fmt = (x, d = 2) => Number(x).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d}).replace("-", "−");   // a real minus sign (WORDING rule 8)
+
+  // ---- the number tick: digits scramble, then lock in, with a short flash (up, down or level)
+  function tick(el, text, dir) {
+    if (!el) return;
+    text = text ?? el.textContent; clearInterval(el._t); el.classList.remove("t-up", "t-dn", "t-eq");
+    if (still) { el.textContent = text; return; }
+    let f = 0;
+    el._t = setInterval(() => {
+      el.textContent = ++f < 9 ? text.replace(/[0-9]/g, () => Math.floor(Math.random() * 10)) : text;
+      if (f >= 9) { clearInterval(el._t); void el.offsetWidth; el.classList.add(dir > 0 ? "t-up" : dir < 0 ? "t-dn" : "t-eq");
+        setTimeout(() => el.classList.remove("t-up", "t-dn", "t-eq"), 650); }
+    }, 45);
+  }
+  function setNum(el, value, text) { const old = parseFloat(el.dataset.v); el.dataset.v = value; tick(el, text, isNaN(old) ? 0 : Math.sign(value - old)); }
+  document.addEventListener("click", e => { const n = e.target.closest(".num"); if (n) tick(n, n.dataset.t || n.textContent, 0); });
+
+  // ======================================================================== the experiment (slider, strips, hover)
+  function experiment(D, C, onKey) {
+    const keys = D.stops, names = keys.map(k => k === "off" ? "Off" : k);
+    const M = D.model, S = D.spx;
+    const ser = k => M[k].y, dayOf = k => M[k].x, big = k => M[k].big, worst = k => M[k].worst, bandOf = k => M[k].band;
+    const spxY = S.y, spxX = S.x, spxBand = S.band, spxBig = S.big, spxWorst = S.worst;
+    const lim = Math.max(...spxY.map(Math.abs), ...keys.map(k => Math.max(...ser(k).map(Math.abs)))) * 1.05;
+    const xl = $("xl");
+    xl.innerHTML = names.map((n, i) => `<span data-i="${i}">${n}${keys[i] === D.fit ? " ★" : ""}</span>`).join("");
+    const marks = D.news.map(n => ({...n, i: spxX.indexOf(n.date)})).filter(n => n.i >= 0)
+      .sort((a, b) => Math.abs(b.move) - Math.abs(a.move)).slice(0, 4);
+    const fit = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = r.width * d; c.height = r.height * d;
+      const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return [x, r.width, r.height]; };
+    const sgn = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
+    const spell = b => b >= 1.4 ? "a wild spell" : b <= .7 ? "a calm spell" : "neither calm nor wild";
+    // a smooth path through points (each corner rounded with a quadratic curve)
+    const curve = (g, P, start) => { start ? g.moveTo(P[0][0], P[0][1]) : g.lineTo(P[0][0], P[0][1]);
+      for (let j = 1; j < P.length - 1; j++) g.quadraticCurveTo(P[j][0], P[j][1], (P[j][0] + P[j + 1][0]) / 2, (P[j][1] + P[j + 1][1]) / 2);
+      g.lineTo(...P[P.length - 1]); };
+    // squeezed scale (inverse hyperbolic sine): calm moves get room, the biggest days still stand out
+    const T = v => Math.asinh(v / 2) / Math.asinh(lim / 2);
+    function draw(cv, ys, col, o = {}) {
+      const [g, w, h] = fit(cv), n = ys.length, X = j => (j + .5) / n * w, Y = v => h / 2 - T(v) * (h / 2 - 8), b = o.band;
+      g.strokeStyle = C.grid; g.lineWidth = 1; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+      const top = b.map((v, j) => [X(j), Y(2 * v)]), bot = b.map((v, j) => [X(j), Y(-2 * v)]).reverse();
+      g.strokeStyle = hex2(col, .22); g.lineWidth = .8; g.lineJoin = "round"; g.beginPath(); ys.forEach((v, j) => j ? g.lineTo(X(j), Y(v)) : g.moveTo(X(j), Y(v))); g.stroke();
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, hex2(col, .08)); gr.addColorStop(.5, hex2(col, .34)); gr.addColorStop(1, hex2(col, .08));
+      g.fillStyle = gr; g.beginPath(); curve(g, top, true); curve(g, bot, false); g.closePath(); g.fill();
+      g.strokeStyle = hex2(col, .85); g.lineWidth = 1.5; g.beginPath(); curve(g, top, true); g.stroke(); g.beginPath(); curve(g, bot, true); g.stroke();
+      g.strokeStyle = C.bell; g.lineWidth = 1; g.setLineDash([4, 4]); [4, -4].forEach(s => { g.beginPath(); g.moveTo(0, Y(s)); g.lineTo(w, Y(s)); g.stroke(); }); g.setLineDash([]);
+      g.font = "10.5px ui-monospace,monospace"; g.fillStyle = C.dim;
+      [4, -4].forEach(s => g.fillText((s > 0 ? "+" : "−") + "4 sd", 4, Y(s) + (s > 0 ? -4 : 12)));
+      [10, 20, -10, -20].forEach(s => { if (Math.abs(s) > lim) return; const y = Y(s); g.fillText((s > 0 ? "+" : "−") + Math.abs(s), w - 22, y + (s > 0 ? -3 : 11)); g.fillRect(w - 30, y, 5, 1); });
+      ys.forEach((v, j) => { if (Math.abs(v) <= 4) return; const c = v < 0 ? C.down : C.up; g.strokeStyle = c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(X(j), Y(v > 0 ? 4 : -4)); g.lineTo(X(j), Y(v)); g.stroke();
+        g.fillStyle = c; g.beginPath(); g.arc(X(j), Y(v), 2.8, 0, 7); g.fill(); });
+      (o.marks || []).forEach(m => { const x = X(m.i), y = Y(ys[m.i]) + (ys[m.i] < 0 ? 7 : -7); m.px = x; m.py = y; g.fillStyle = C.text; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); });
+      if (o.hi >= 0) { const x = X(o.hi), y = Y(ys[o.hi]); g.strokeStyle = "rgba(230,231,237,.38)"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+        g.fillStyle = "#0b0c0f"; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); g.fillStyle = Math.abs(ys[o.hi]) > 4 ? (ys[o.hi] < 0 ? C.down : C.up) : C.text; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); }
+    }
+    // ---- the pretend market: glides between slider stops
+    let key = "off", cur = ser("off").slice(), curB = bandOf("off").slice(), anim, hiM = -1, hiS = -1;
+    const stM = $("stM"), stS = $("stS");
+    const drawM = () => draw(stM, cur, C.herd, {hi: hiM, band: curB}), drawS = () => draw(stS, spxY, C.text, {marks, hi: hiS, band: spxBand});
+    function show(i) {
+      const k = keys[i], to = ser(k), from = cur.slice(), toB = bandOf(k), fromB = curB.slice(), t0 = performance.now(); key = k;
+      xl.querySelectorAll("span").forEach((s, j) => s.classList.toggle("on", j === i));
+      cancelAnimationFrame(anim);
+      (function f(t) { const e = still ? 1 : Math.min(1, (t - t0) / 450), q = e < .5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2;
+        cur = to.map((v, j) => from[j] + (v - from[j]) * q); curB = toB.map((v, j) => fromB[j] + (v - fromB[j]) * q); drawM(); if (e < 1) anim = requestAnimationFrame(f); })(t0);
+      $("sTitleM").textContent = k === "off" ? "Model, herding off (value traders only)" : `Model, herding strength ${k}`;
+      setNum($("rBig"), big(k), fmt(big(k), 0)); setNum($("rWorst"), worst(k), fmt(worst(k), 1) + " sd");
+      const like = Math.abs(big(k) - spxBig) <= 0.2 * spxBig, rl = $("rLike"); rl.textContent = like ? "✓ yes" : "✗ no"; rl.style.color = like ? C.up : C.down;
+      const s = $("say"); s.style.opacity = 0;
+      setTimeout(() => { s.innerHTML = k === "off"
+        ? (big(k) === 0 ? `<b>Herding off.</b> Only value traders are left. No day moves more than 4 sd: the model is as calm as its news.`
+                        : `<b>Herding off.</b> Only value traders are left. Only ${fmt(big(k), 0)} days move more than 4 sd: the model is nearly as calm as its news.`)
+        : k === D.fit ? `<b>Best fit.</b> ${fmt(big(k), 0)} big days; the S&amp;P 500 had ${spxBig}. This setting was fitted to the S&amp;P 500, so part of the match is by design.`
+        : big(k) > big(D.fit) ? `<b>Wilder.</b> ${fmt(big(k), 0)} big days, more than the best fit's ${fmt(big(D.fit), 0)}; biggest fall ${fmt(worst(k), 1)} sd.`
+        : worst(k) < worst(D.fit) ? `<b>Fewer big days, a deeper fall.</b> ${fmt(big(k), 0)} big days against the best fit's ${fmt(big(D.fit), 0)}, but its biggest fall is ${fmt(worst(k), 1)} sd (best fit ${fmt(worst(D.fit), 1)} sd).`
+        : +k > +D.fit ? `<b>More herding, calmer market.</b> Stronger than the best fit, yet only ${fmt(big(k), 0)} big days. Stronger herding is not always wilder.`
+        : `<b>Calmer.</b> ${fmt(big(k), 0)} big days against the best fit's ${fmt(big(D.fit), 0)}.`; s.style.opacity = 1; }, 150);
+      if (onKey) onKey(k);
+    }
+    const xs = $("xs"); xs.oninput = () => show(+xs.value);
+    xl.onclick = e => { const sp = e.target.closest("span"); if (sp) { xs.value = sp.dataset.i; show(+xs.value); } };
+    $("rBigS").textContent = spxBig; $("rWorstS").textContent = fmt(spxWorst, 1) + " sd";
+    // ---- hover: a crosshair and a large label that follow the mouse (or a finger)
+    const when = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
+    function hover(cv, box, set, redraw, label) {
+      let raf = 0, last = null;
+      const at = e => { const r = cv.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return [p.clientX - r.left, r.width]; };
+      const go = e => { last = at(e); if (raf) return;
+        raf = requestAnimationFrame(() => { raf = 0; const [x, w] = last, n = cv === stM ? cur.length : spxY.length, j = Math.max(0, Math.min(n - 1, Math.floor(x / w * n)));
+          set(j); redraw(); box.innerHTML = label(j); const bw = box.offsetWidth;
+          box.style.left = Math.max(0, Math.min(w - bw, x + (x > w * .6 ? -bw - 14 : 14))) + "px"; box.style.top = (cv.offsetTop + 6) + "px"; box.classList.add("on"); }); };
+      const stop = () => { set(-1); redraw(); box.classList.remove("on"); };
+      cv.addEventListener("mousemove", go); cv.addEventListener("touchmove", go, {passive: true}); cv.addEventListener("mouseleave", stop); cv.addEventListener("touchend", stop);
+    }
+    const hue = v => Math.abs(v) > 4 ? (v < 0 ? C.down : C.up) : C.text;
+    hover(stM, $("hovM"), j => hiM = j, drawM, j => { const v = cur[j], b = curB[j];
+      return `<div class="d">${key === "off" ? "HERDING OFF" : "HERDING STRENGTH " + key} · DAY ${fmt(dayOf(key)[j] + 1, 0)} OF ${fmt(D.days, 0)}</div>
+        <div class="m" style="color:${hue(v)}">${sgn(v)} sd</div>
+        <div class="b">${Math.abs(v) > 4 ? "a big day · " : ""}usual move around here: ${b.toFixed(1)} sd (${spell(b)})</div>`; });
+    hover(stS, $("hovS"), j => hiS = j, drawS, j => { const v = spxY[j], b = spxBand[j], m = marks.filter(m => Math.abs(m.i - j) <= 1).sort((a, b) => Math.abs(a.i - j) - Math.abs(b.i - j))[0];
+      return `<div class="d">S&amp;P 500 · ${when(spxX[j]).toUpperCase()}</div>
+        <div class="m" style="color:${hue(v)}">${sgn(v)} sd</div>
+        <div class="b">${Math.abs(v) > 4 ? "a big day · " : ""}usual move around here: ${b.toFixed(1)} sd (${spell(b)})</div>
+        ${m ? `<div class="e">${when(m.date)}: Dow ${m.move > 0 ? "+" : ""}${m.move.toFixed(1)}%. ${m.event}</div>` : ""}`; });
+    drawS(); addEventListener("resize", () => { drawS(); drawM(); });
+    show(0);
+    return {show, key: () => key, redraw: () => { drawS(); drawM(); }};
+  }
+
+  // ======================================================================== the replay: the crowd syncs up, then the price falls
+  function replay(D, C, keyNow) {
+    const N = 500, cols = 50, rows = 10;
+    const dots = $("rpDots"), px = $("rpPx"), hero = $("hero");
+    const fit = c => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = r.width * d; c.height = r.height * d;
+      const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return [x, r.width, r.height]; };
+    // each trader keeps one place and one random rank, so the same dots turn into trend chasers as their share grows
+    let s = 7; const rank = Array.from({length: N}, () => { s = (s * 9301 + 49297) % 233280; return s / 233280; });
+    let cr, n, mood, pmin, pmax, peak, low, steep, zStart;
+    function load(k) {
+      cr = D.model[k].crash; n = cr.price.length;
+      mood = i => cr.z[i] > 0 ? Math.max(-1, Math.min(1, cr.mood[i])) : 0;   // the trend chasers' mood, as saved
+      pmin = Math.min(...cr.price, ...cr.value); pmax = Math.max(...cr.price, ...cr.value);
+      // peak, steep and low come from explore.replay_summary (tested there): the fall always contains the plunge
+      ({peak, steep, low} = cr.summary); zStart = cr.z[0];
+      $("rpTitle").textContent = k === "off" ? "Herding off: the model's biggest fall"
+        : `Herding strength ${k}${k === D.fit ? " (best fit)" : ""}: the model's biggest fall`;
+    }
+    let i = 0, timer = null, alarmed = false;
+    function frame() {
+      const z = cr.z[i], m = mood(i), nC = Math.round(z * N), nB = Math.round(nC * (1 + m) / 2);
+      const order = rank.map((r, k) => [r, k]).sort((a, b) => b[0] - a[0]);        // highest ranks are the first to chase
+      const kind = new Array(N).fill(0); order.slice(0, nC).forEach(([r, k], q) => kind[k] = q < nB ? 1 : 2);
+      const [g, w, h] = fit(dots), cw = w / cols, rh = h / rows, rad = Math.min(cw, rh) * .32;
+      for (let k = 0; k < N; k++) { g.fillStyle = [C.value, C.up, C.down][kind[k]]; g.globalAlpha = kind[k] ? 1 : .55; g.beginPath(); g.arc((k % cols) * cw + cw / 2, Math.floor(k / cols) * rh + rh / 2, rad, 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+      const [p, pw, ph] = fit(px), X = j => j / (n - 1) * pw, Y = v => ph - 14 - (v - pmin) / (pmax - pmin) * (ph - 24);
+      p.strokeStyle = C.bell; p.lineWidth = 1.4; p.setLineDash([3, 3]); p.beginPath(); cr.value.forEach((v, j) => j ? p.lineTo(X(j), Y(v)) : p.moveTo(X(j), Y(v))); p.stroke(); p.setLineDash([]);
+      const gr = p.createLinearGradient(0, 0, 0, ph); gr.addColorStop(0, hex2(C.text, .16)); gr.addColorStop(1, hex2(C.text, 0));
+      p.fillStyle = gr; p.beginPath(); p.moveTo(X(0), ph); for (let j = 0; j <= i; j++) p.lineTo(X(j), Y(cr.price[j])); p.lineTo(X(i), ph); p.closePath(); p.fill();
+      p.strokeStyle = C.text; p.lineWidth = 2; p.lineJoin = "round"; p.beginPath(); for (let j = 0; j <= i; j++) j ? p.lineTo(X(j), Y(cr.price[j])) : p.moveTo(X(j), Y(cr.price[j])); p.stroke();
+      p.fillStyle = C.accent; p.beginPath(); p.arc(X(i), Y(cr.price[i]), 4, 0, 7); p.fill();
+      p.font = "10.5px ui-monospace,monospace"; p.fillStyle = C.dim; p.fillText("price (solid) · true value (dotted)", 4, 11);
+      $("rpDay").textContent = "Simulated day " + fmt(cr.day[i], 0);
+      const zEl = $("rpZ"); zEl.textContent = Math.round(z * 100) + "%"; zEl.style.color = z > 2 * zStart ? C.chaser : C.text;
+      const mEl = $("rpMood"); mEl.textContent = nC === 0 ? "none" : m < 0 ? Math.round((1 - m) / 2 * 100) + "% pessimists" : Math.round((1 + m) / 2 * 100) + "% optimists"; mEl.style.color = m < -.3 ? C.down : m > .3 ? C.up : C.text;
+      const gap = Math.round((cr.price[i] / cr.value[i] - 1) * 100), gEl = $("rpGap"); gEl.textContent = (gap > 0 ? "+" : gap < 0 ? "−" : "") + Math.abs(gap) + "%";   // rounded first, so no "−0%"
+      gEl.style.color = gap < -5 ? C.down : gap > 5 ? C.up : C.text;
+      if (i >= steep && !alarmed && !still && cr.z[steep] > 0) { alarmed = true; hero.classList.remove("alarm"); void hero.offsetWidth; hero.classList.add("alarm"); }
+    }
+    function finish() {
+      // every number is explore.replay_summary's: the fall from the last high before the plunge to the lowest price after it
+      const S = cr.summary, pct = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1) + "%", e = $("rpEnd");
+      const zA = Math.round(S.z_start * 100), zB = Math.round(S.z_top * 100);
+      e.innerHTML = S.kind === "no_chasers"
+        ? `Herding off, so no trend chasers. The price fell <b>${S.fall_pct.toFixed(0)}%</b> over <b>${S.days}</b> days, and the true value (the news) ${S.news_pct < 0 ? "fell" : "rose"} <b>${Math.abs(S.news_pct).toFixed(1)}%</b>: the price simply followed the news. No herding, no crash.`
+        : `In <b>${S.days}</b> days the price fell <b>${S.fall_pct.toFixed(0)}%</b>, while the true value (the news) moved ${S.kind === "crowd" ? "only " : ""}<b>${pct(S.news_pct)}</b>${S.kind === "news_part" ? ": the news explains part of it, the crowd the rest" : ""}.
+          ${zB - zA >= 2 ? `Trend chasers grew from <b>${zA}%</b> to <b>${zB}%</b> of traders` : `Trend chasers were already about <b>${zB}%</b> of traders`}; on <b>${S.selling_days}</b> of those ${S.days} days most of them were pessimists (selling).`;
+      e.classList.add("on");
+    }
+    function play() {
+      clearInterval(timer); alarmed = false; load(keyNow()); $("rpEnd").classList.remove("on");
+      if (still) { i = low; frame(); finish(); return; }
+      i = 0; frame();
+      timer = setInterval(() => { if (!dots.offsetParent) { clearInterval(timer); return; } i++; frame(); if (i >= n - 1) { clearInterval(timer); finish(); } }, 38);
+    }
+    addEventListener("resize", () => { if (dots.offsetParent && cr && !$("vReplay").classList.contains("off")) frame(); });
+    return {play, stop() { clearInterval(timer); }};
+  }
+
+  // ======================================================================== put it together
+  function build(args) {
+    const D = args.data, C = args.c, F = args.facts;
+    setColors(C);
+    $("tabC").textContent = `Every day, ${F.years} years`;
+    $("sSubM").textContent = `one simulated history, ${fmt(D.days, 0)} days`;
+    $("sTitleS").textContent = `S&P 500, ${D.spx.x[0].slice(0, 4)} to ${D.spx.x[D.spx.x.length - 1].slice(0, 4)}`;
+    $("rBell").textContent = fmt(D.spx.bell_big, 1); $("capYears").textContent = F.years; $("capDays").textContent = fmt(D.days, 0); $("capPts").textContent = fmt(D.points, 0);
+    $("shortWait").textContent = `A fall the size of Black Monday (19 October 1987) comes about once every ${F.bm_model} years in the model. The S&P 500 had one in ${F.spx_years} years. That wait is very uncertain.`;
+    let ex, rp;
+    const replayOn = () => !$("vReplay").classList.contains("off");
+    ex = experiment(D, C, () => { if (rp && replayOn()) rp.play(); });
+    rp = replay(D, C, () => ex.key());
+    const tabs = document.querySelectorAll(".viewtabs button"), vC = $("vCharts"), vR = $("vReplay");
+    const view = v => { tabs.forEach(t => { t.classList.toggle("on", t.dataset.v === v); t.setAttribute("aria-selected", t.dataset.v === v); });
+      vC.classList.toggle("off", v !== "charts"); vR.classList.toggle("off", v !== "replay");
+      if (v === "replay") requestAnimationFrame(rp.play); else { rp.stop(); requestAnimationFrame(ex.redraw); } };
+    tabs.forEach(t => t.onclick = () => view(t.dataset.v));
+    // bring the replay into view: the whole card when the columns sit side by side, the tabs when they are stacked
+    $("watchBtn").onclick = () => { view("replay");
+      (innerWidth <= 900 ? document.querySelector(".viewtabs") : $("hero")).scrollIntoView({behavior: still ? "auto" : "smooth", block: "start"}); };
+    $("rpAgain").onclick = () => rp.play(); $("rpBack").onclick = () => view("charts");
+    // the glow under the mouse, like the site's other cards
+    const hero = $("hero");
+    hero.addEventListener("mousemove", e => { const r = hero.getBoundingClientRect(); hero.style.setProperty("--mx", (e.clientX - r.left) + "px"); hero.style.setProperty("--my", (e.clientY - r.top) + "px"); });
+    hero.style.visibility = "visible";
+    // the frame is as tall as the content, also after the columns stack or the tabs change
+    new ResizeObserver(sendHeight).observe(document.body);
+  }
+  let lastH = 0;
+  function sendHeight() { const h = Math.ceil($("hero").getBoundingClientRect().height) + 4; if (Math.abs(h - lastH) > 1) { lastH = h; send("streamlit:setFrameHeight", {height: h}); } }
+
+  window.addEventListener("message", ev => {
+    if (!ev.data || ev.data.type !== "streamlit:render") return;
+    const a = ev.data.args, sig = JSON.stringify(a);
+    if (built === null) { built = sig; A = a; build(a); }
+    else if (sig !== built) location.reload();      // new numbers (after a refit): start again with them
+    sendHeight();
+  });
+  addEventListener("resize", sendHeight);
+  send("streamlit:componentReady", {apiVersion: 1});
+})();
+</script></body></html>

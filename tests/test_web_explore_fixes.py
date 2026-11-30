@@ -475,7 +475,8 @@ def test_big_day_reader_tells_the_cause(app):
 
 # ------------------------------------------------------------------ the redesigned layout (Nov 2026)
 # Spec (docs/redesign/README.md item 5): four chart tabs, four tabs below, presets in the model panel,
-# every other setting in the sidebar, no Run model button while runs are automatic.
+# every other setting on the page (the sidebar is the navigation since 29 Nov), no Run model button
+# while runs are automatic.
 def test_four_chart_tabs_and_their_switches(app):
     at = app()
     view = _group(at, "view")
@@ -517,19 +518,51 @@ def test_each_preset_sets_the_backend_values_and_renders(app, preset):
     assert _group(at, "preset").value == preset
 
 
-def test_settings_live_in_the_sidebar(app):
+def test_settings_are_on_the_page_not_in_the_sidebar(app):
+    # the dashboard redesign (29 Nov 2026): the sidebar is the site's navigation rail, so every setting is
+    # on the page: the market picker and Live prices on the quote card, the other dials, the chart switches,
+    # the share link and Reset everything in the "Play with the settings" card
     at = app()
     side = at.sidebar
-    assert {s.key for s in side.slider} == {"in_a2", "in_v1"}
-    assert [s.key for s in side.selectbox] == ["in_days"]
-    assert [n.key for n in side.number_input] == ["in_seed"]
-    assert {t.key for t in side.toggle} >= {"live", "t_big", "t_dd", "t_log", "auto_run"}
-    assert [t.key for t in side.text_input] == ["ticker_box"]
-    assert any(b.proto.id.endswith("-group") for b in side.get("button_group"))
-    assert [b.label for b in side.button] == ["Reset everything"]
-    assert side.code                                        # the share link
-    assert [s.key for s in at.main.slider] == ["in_a1"]     # only herding strength stays on the page
+    assert not (side.slider or side.selectbox or side.number_input or side.toggle or side.text_input or side.button)
+    card = _block(at, "settings_card")
+    assert {s.key for s in card.slider} == {"in_a2", "in_v1"}
+    assert [s.key for s in card.selectbox] == ["in_days"]
+    assert [n.key for n in card.number_input] == ["in_seed"]
+    assert {t.key for t in card.toggle} == {"t_big", "t_dd", "t_log", "auto_run"}
+    assert [b.label for b in card.button] == ["New", "Reset everything"]
+    assert card.code                                        # the share link
+    quote = _block(at, "quote_card")
+    assert [t.key for t in quote.text_input] == ["ticker_box"]
+    assert [t.key for t in quote.toggle] == ["live"]
+    assert any(b.proto.id.endswith("-group") for b in quote.get("button_group"))
+    # herding strength is the only slider outside the settings card (the strip's own hidden slider)
+    assert [s.key for s in at.main.slider if s.key not in ("in_a2", "in_v1")] == ["in_a1"]
     assert not [b for b in at.button if b.label == "Run model"]
+
+
+def test_new_seed_button_draws_another_history(app):
+    at = app()
+    before = at.session_state["in_seed"]
+    at.button(key="new_seed").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    seed = at.session_state["in_seed"]
+    assert seed != before and 0 <= seed <= 10_000
+    assert at.session_state["run"]["seed"] == seed          # Run automatically: it ran at once
+
+
+def _block(at, key):
+    """The container drawn with st.container(key=key)."""
+    def walk(node):
+        if getattr(getattr(node, "proto", None), "id", "").endswith("-" + key):
+            return node
+        for ch in getattr(node, "children", {}).values():
+            got = walk(ch)
+            if got is not None:
+                return got
+    got = walk(at.main)
+    assert got is not None, key
+    return got
 
 
 def test_share_link_names_the_settings():

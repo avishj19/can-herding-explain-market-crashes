@@ -1011,6 +1011,30 @@ def test_market_board_matches_the_files(monkeypatch):
     assert "Gold" not in [t["name"] for t in e.market_board()]
 
 
+# Spec: data_spans has one row per saved price file, in the Sources page's order; each row's first and last
+# date and day count match an independent pandas read of the CSV. A missing or broken file is left out
+# (like market_board), never an error.
+def test_data_spans_match_the_files(tmp_path):
+    s = e.data_spans()
+    assert [r["label"] for r in s] == [x[0] for x in e.DATA_SPANS]
+    assert {r["source"] for r in s} == {"Yahoo Finance", "FRED", "MeasuringWorth"}
+    for label, f in (("Dow Jones", "dow_jones_daily_from_1896.csv"), ("Brent oil", "commodities/oil_brent.csv"),
+                     ("5 stocks (MSFT, DIS, HD, NKE, HON)", "stocks/MSFT.csv")):
+        raw = pd.read_csv(ROOT / "data" / f)
+        row = next(r for r in s if r["label"] == label)
+        assert (row["start"], row["end"], row["days"]) == (raw["Date"].iloc[0], raw["Date"].iloc[-1], len(raw))
+    assert all(r["start"] < r["end"] and r["days"] > 1 for r in s)
+    bad = tmp_path / "bad.csv"
+    bad.write_text("Date,Close\n2020-01-02,abc\n")
+    empty = tmp_path / "empty.csv"
+    empty.write_text("Date,Close\n")
+    good = tmp_path / "good.csv"
+    good.write_text("Date,Close\n2020-01-02,1.5\n2020-01-03,1.6\n")
+    got = e.data_spans((("missing", tmp_path / "nope.csv", "x"), ("bad", bad, "x"), ("empty", empty, "x"),
+                        ("good", good, "y")))
+    assert got == [dict(label="good", source="y", start="2020-01-02", end="2020-01-03", days=2)]
+
+
 def test_histogram_empty_bins_can_be_nan():
     r = np.tile([3.0, 5.0], 300)
     c0, d0 = e.histogram(r)

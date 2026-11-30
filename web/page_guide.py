@@ -10,6 +10,7 @@ import streamlit as st
 from herding import explore as ex
 from web import common as c
 from web.crowd import CROWD_TRADERS, crowd, crowd_data, crowd_html  # noqa: F401  (shared with the Story)
+from web.start_hero import start_hero
 
 REPO = "https://github.com/avishj19/can-herding-explain-market-crashes"
 
@@ -97,60 +98,75 @@ def steps_html(spx_r, first_counts):
     card = ("<div class='step3'><span class='k'>{}</span><b>{}</b>{}<p>{}</p></div>")
     return f"""<style>
 .steps3 {{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: .4rem 0 1rem}}
-.step3 {{border: 1px solid {line}; padding: 12px 14px; background: {p['CARD']}}}
+.step3 {{border: 1px solid #1E1F24; border-radius: 14px; padding: 14px 16px; background: {p['PANEL']}}}
 .step3 .k {{display: block; font-family: {c.MONO}; font-size: .78rem; letter-spacing: .06em; color: {p['ACCENT']}}}
 .step3 b {{display: block; margin-top: .2rem}}
 .step3 p {{margin: 0; color: {p['TEXT2']}; font-size: .9rem; line-height: 1.5}}
 @media (max-width: 760px) {{.steps3 {{grid-template-columns: 1fr}}}}
 </style><div class='steps3'>""" + card.format(
-        "STEP 1 · CHECK THE HERDING RULE", "Kirman's ants",
+        "01 · TEST THE COPYING", "First, on ants",
         svg("Ants choosing between two food sources, A and B, most of them at A",
                    f"<circle cx='40' cy='43' r='26' fill='none' stroke='{line}'/><text x='40' y='48' fill='{muted}' "
                    f"font-size='13' text-anchor='middle'>A</text><circle cx='160' cy='43' r='26' fill='none' "
                    f"stroke='{line}'/><text x='160' y='48' fill='{muted}' font-size='13' text-anchor='middle'>B</text>"
                    f"<g fill='{p['MIXC']['herding']}'>{ants}</g><path d='M70 43 Q100 20 130 43' fill='none' "
                    f"stroke='{p['ACCENT']}' stroke-dasharray='3 3'/>"),
-        "Ants copy each other. The copying rule must match Kirman's exact formula first.") + card.format(
-        "STEP 2 · BUILD THE MARKET", f"{CROWD_TRADERS} traders",
+        "Ants copy each other when picking food. Our copying rule matches a famous math formula for them.") + card.format(
+        "02 · BUILD", "Careful buyers and copycats",
         svg("Value traders (blue) and trend chasers, optimists filled and pessimists hollow (orange)", dots),
-        "Value traders pull the price to its true value. Trend chasers copy the crowd.") + card.format(
-        "STEP 3 · COMPARE", "Against the S&amp;P 500",
+        f"{CROWD_TRADERS} traders. Each one switches to whichever style is making more money.") + card.format(
+        "03 · COMPARE", "Against the real market",
         svg("How rare big days are: the S&P 500's fat tail against a bell curve's",
                    f"<path d='{_loglog_path(grid, ex.bell_tail(grid))}' fill='none' stroke='{bell}' stroke-width='2' "
                    f"stroke-dasharray='3 3'/><path d='{_loglog_path(tx, ty)}' fill='none' stroke='{real}' "
                    f"stroke-width='2'/><text x='150' y='20' fill='{real}' font-size='10'>S&amp;P 500</text>"
                    f"<text x='96' y='80' fill='{bell}' font-size='10'>bell curve</text>"),
-        "Same measurements on both: big days, bursts of wild days, time between crashes.") + "</div>"
+        "Huge days, groups of wild days, and how long between crashes.") + "</div>"
 
 
 HERO_CSS = """<style>
+/* the Start page (dashboard redesign, docs/redesign/dashboard.html): graphite cards, orange only for labels */
 .kick {font-family: __MONO__; font-size: .78rem; font-weight: 600; letter-spacing: .14em; color: __A__}
-.chips {display: flex; flex-wrap: wrap; gap: 8px; margin: .2rem 0 .9rem}
-.chips .ans {font-family: __MONO__; font-weight: 700; font-size: .8rem; letter-spacing: .1em; background: __A__;
-  color: #000; padding: 3px 9px; border-radius: 4px}
-.chips .chip {font-family: __MONO__; font-size: .8rem; border: 1px solid __LINE__; border-radius: 999px; padding: 2px 10px;
-  color: __T2__}
-.ev {width: 100%; border-collapse: collapse; font-size: .9rem}
-.ev th {font-family: __MONO__; font-size: .78rem; font-weight: 500; letter-spacing: .06em; color: __MUTED__;
-  text-align: right; padding: 6px 10px; border-bottom: 1px solid __LINE__}
+.st-key-hero {padding: 10px 8px !important}
+.st-key-hero h1::after {display: none}
+.t {border-bottom: 1px dotted __A__; cursor: help}
+.chips {display: flex; flex-wrap: wrap; gap: 8px; margin: .2rem 0 .6rem}
+.chips .chip {font-size: .8rem; border: 1px solid #2C2E34; border-radius: 999px; padding: 3px 10px; color: __T2__}
+.card {background: __PANEL__; border: 1px solid #1E1F24; border-radius: 14px; padding: 14px 16px; height: 100%}
+.card .ch {display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; margin-bottom: .6rem}
+.card .ch .tag, .card .ch .muted {margin-left: auto}
+.tag {display: inline-block; font-size: .78rem; padding: 1px 8px; border-radius: 6px; background: #121216;
+  border: 1px solid #2C2E34; color: __REAL__; white-space: nowrap; font-weight: 500}
+.tag.up {color: __UP__; border-color: rgba(95,175,138,.3); background: rgba(95,175,138,.10)}
+.tag.dn {color: __DOWN__; border-color: rgba(217,102,109,.3); background: rgba(217,102,109,.10)}
+.sec {display: flex; align-items: baseline; gap: 12px; margin: 2rem 0 .8rem; font: 600 .78rem __MONO__;
+  letter-spacing: .14em; color: __MUTED__}
+.sec b {color: __A__; font-size: .9rem}
+.sec::after {content: ""; flex: 1; height: 1px; background: #1E1F24}
+.ev {width: 100%; border-collapse: collapse; font-size: .86rem}
+.ev th {font-size: .78rem; font-weight: 500; color: __MUTED__; text-align: right; padding: 6px 10px;
+  border-bottom: 1px solid #1E1F24}
 .ev th:first-child, .ev th:nth-child(2) {text-align: left}
-.ev td {padding: 9px 10px; border-bottom: 1px solid __LINE__; text-align: right; font-family: __MONO__}
+.ev td {padding: 10px; border-bottom: 1px solid #1E1F24; text-align: right; font-family: __MONO__}
+.ev tr:last-child td {border: 0}
 .ev td:first-child {text-align: left; font-family: inherit}
 .ev td:first-child small {display: block; color: __MUTED__; font-size: .78rem}
 .ev td:nth-child(2) {text-align: left}
-.ev .tgt {color: __A__}
-.ev tfoot td {color: __A__; font-family: __MONO__; font-size: .8rem; text-align: left; background: rgba(255,160,40,.08)}
-.reveal {animation: rise .5s cubic-bezier(.2,.8,.2,1) both}
-@keyframes rise {from {opacity: 0; transform: translateY(12px)}}
-@media (prefers-reduced-motion: reduce) {.reveal {animation: none}}
+.wait {display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px; align-items: center; margin: .8rem 0; font-size: .86rem}
+.wait b {text-align: right; font-family: __MONO__; font-weight: 600}
+.track {height: 8px; background: #121216; border-radius: 4px; overflow: hidden}
+.fillb {height: 100%; border-radius: 4px; animation: grow 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow {from {width: 0}}
+.st-key-ready {padding: 14px 10px !important; margin-top: 1.6rem}
+@media (prefers-reduced-motion: reduce) {.fillb {animation: none}}
 </style>"""
 
 
 def hero_css():
     p = c.pal()
-    return (HERO_CSS.replace("__MONO__", c.MONO).replace("__A__", p["ACCENT"]).replace("__LINE__", p["LINE"])
+    return (HERO_CSS.replace("__MONO__", c.MONO).replace("__A__", p["ACCENT"]).replace("__PANEL__", p["PANEL"])
             .replace("__T2__", p["TEXT2"]).replace("__MUTED__", p["MUTED"]).replace("__UP__", p["UP"])
-            .replace("__DOWN__", p["DOWN"]))
+            .replace("__DOWN__", p["DOWN"]).replace("__REAL__", p["REAL"]))
 
 
 def evidence_rows(spx, spx_r, nums, mixes):
@@ -163,83 +179,89 @@ def evidence_rows(spx, spx_r, nums, mixes):
     closest = ex.closest_mix(spx, med)
     last = lambda r: None if r is None else [abs(float(v)) for v in np.asarray(r)[-240:]]
     n = len(nums["recipe"]["seeds"])
-    return [("S&P 500", "real, since 1950", last(spx_r), spx["tail"], spx["kurtosis"], spx["memory"], "target"),
-            ("Herding model", f"median of {n} simulated histories", last(mixes.get("herding", (None,))[0]),
+    return [("Real market", "the S&P 500 (500 big US companies), since 1950", last(spx_r), spx["tail"], spx["kurtosis"],
+             spx["memory"], "target"),
+            ("Pretend market, with copying", f"middle value of {n} runs of our model", last(mixes.get("herding", (None,))[0]),
              *med["herding"].values(), "yes" if closest == "herding" else "no"),
-            ("Value traders only", f"no trend chasers · median of {n}", last(mixes.get("fundamentalists", (None,))[0]),
+            ("Pretend market, no copying", f"only careful buyers · middle of {n} runs", last(mixes.get("fundamentalists", (None,))[0]),
              *med["fundamentalists"].values(), "yes" if closest == "fundamentalists" else "no")]
 
 
 def evidence_html(rows):
     p = c.pal()
-    color = {"S&P 500": p["REAL"], "Herding model": p["MIXC"]["herding"], "Value traders only": p["MIXC"]["fundamentalists"]}
-    # verdicts in the site's own ✓ / ✗ style: green and red mean gains and losses only
-    word = {"target": "<span class='tgt'>the target</span>", "yes": "<span class='ok'>closest</span>",
-            "no": "<span class='no'>not close</span>"}
+    color = {"Real market": p["REAL"], "Pretend market, with copying": p["MIXC"]["herding"],
+             "Pretend market, no copying": p["MIXC"]["fundamentalists"]}
+    word = {"target": "<span class='tag'>the real one</span>", "yes": "<span class='tag up'>✓ yes</span>",
+            "no": "<span class='tag dn'>✗ no</span>"}
     body = "".join(
         f"<tr><td><b>{name}</b><small>{note}</small></td>"
         f"<td>{c.spark_img(moves, color[name], 120, 32) if moves else ''}</td>"
-        f"<td>{tail:.2f}</td><td>{kurt:.1f}</td><td>{mem:.2f}</td><td>{word[v]}</td></tr>"
+        f"<td><span class='num'>{tail:.2f}</span></td><td><span class='num'>{kurt:.1f}</span></td>"
+        f"<td><span class='num'>{mem:.2f}</span></td><td>{word[v]}</td></tr>"
         for name, note, moves, tail, kurt, mem, v in rows)
     lo, hi = ex.PROPOSAL_TAIL
-    return (f"<table class='ev reveal'><thead><tr><th></th><th>DAILY MOVES</th>"
-            f"<th title='{c.HELP['tail']}'>TAIL EXP.</th><th title='{c.HELP['kurtosis']}'>KURTOSIS</th>"
-            f"<th title='{c.HELP['memory']}'>MEMORY</th><th>LIKE THE S&amp;P?</th></tr></thead>"
-            f"<tbody>{body}</tbody><tfoot><tr><td colspan='6'>The proposal's target tail: {lo} to {hi} "
-            f"(the inverse cubic law). Hover a column name for its meaning.</td></tr></tfoot></table>")
+    return (f"<div class='card'><div class='ch'>Real market vs pretend markets<span class='muted' style='font-size:.8rem'>"
+            f"how much the price moved each day</span></div><table class='ev'><thead><tr><th></th><th>Daily ups and downs</th>"
+            f"<th><span class='t' title='How often huge days happen. Lower = more huge days. Real markets score about 3; "
+            f"plain random noise about 6. (Experts: the tail exponent.)'>Huge days</span></th>"
+            f"<th><span class='t' title='How extreme the most extreme days are. 0 means plain random noise. (Experts: excess "
+            f"kurtosis.)'>Extremes</span></th>"
+            f"<th><span class='t' title='Do wild days come in groups? 0 means no; above 0 means a wild day is often followed "
+            f"by more. (Experts: memory of wild days.)'>Groups</span></th><th>Looks real?</th></tr></thead>"
+            f"<tbody>{body}</tbody></table><p class='muted' style='margin:.5rem 0 0;font-size:.8rem'>Hover a column name to "
+            f"see what it means. The proposal's target for huge days: {lo} to {hi}.</p></div>")
+
+
+def wait_bars_html(cc, spx_years):
+    """How long to wait for a fall the size of Black Monday, three ways, as bars on a log scale (each step
+    10 times longer): plain random noise (a bell curve), our copying market, and real life. The numbers are
+    explore.crash_check's (the same as the Checks page)."""
+    p = c.pal()
+    rows = [("Plain random noise", cc["bm_bell"], f"10{_power(cc['bm_bell'])} years", p["BELL"]),
+            ("Our copying market", cc["bm_model"], f"{cc['bm_model']:,.0f} years", p["MIXC"]["herding"]),
+            ("Real life", spx_years, f"{spx_years:.0f} years", p["REAL"])]
+    top = math.log10(cc["bm_bell"])
+    bars = "".join(f"<div class='wait'><span>{name}</span><div class='track'><div class='fillb' style='width:"
+                   f"{max(2.0, math.log10(v) / top * 100):.1f}%;background:{col}'></div></div><b class='num'>{text}</b></div>"
+                   for name, v, text, col in rows)
+    return (f"<div class='card'><div class='ch'>How long until a crash like 19 October 1987?"
+            f"<span class='tag'>the biggest one-day fall since 1950</span></div>{bars}"
+            f"<p class='muted' style='margin:.4rem 0 0;font-size:.8rem'>10{_power(cc['bm_bell'])} years is a 1 with "
+            f"{math.floor(top)} zeros: far longer than the universe has existed. Copying brings it down to centuries. "
+            f"(The bars are on a log scale: each step is 10 times longer.) {c.wait_range(cc).capitalize()}.</p></div>")
 
 
 def page():
     st.html(hero_css())
-    left, right = st.columns([1, 1.15], gap="large")
-    with left:
-        st.html("<div class='kick'>THE QUESTION</div>")
-        st.title("Can herding explain market crashes?", anchor=False)
-        c.lead("Calm, bell-curve news. 500 simulated traders who copy each other. Do crashes appear anyway?")
-        st.html("<div class='chips'><span class='ans'>ANSWER: PARTLY</span>"
-                "<span class='chip'>✓ Fat tails</span><span class='chip'>✓ Bursts of wild days</span>"
-                "<span class='chip'>≈ Crashes, but rarer</span><span class='chip'>✗ Falls bigger than rises</span></div>")
-        a, b = st.columns(2)
-        a.page_link("web/page_explore.py", label="Try the model", icon=":material/candlestick_chart:")
-        b.page_link("web/page_checks.py", label="See the checks", icon=":material/fact_check:")
-        with st.expander("Why “partly”: the short answer", icon=":material/help:"):
-            _, r, s = c.saved_asset("S&P 500")
-            st.markdown(short_answer(c.numbers(), s, r.values))
-            st.page_link("web/page_checks.py", label="Read the findings (Checks)", icon=":material/arrow_forward:")
-    with right:
-        crowd()
     _, spx_r, spx = c.saved_asset("S&P 500")
     nums = c.numbers()
     cc = ex.crash_check(nums, spx_r.values)
+    start_hero(cc, spx["days"])      # the experiment: slider, two chart tabs and the replay (web/start_hero)
 
-    st.subheader("The evidence", anchor=False)
+    st.html("<div class='sec'><b>01</b>DOES OUR PRETEND MARKET LOOK REAL?</div>")
     run = c.default_run()
-    st.html(evidence_html(evidence_rows(spx, spx_r.values, nums, c.run_mixes(**run))))
-    # three waits for the SAME fall: one the size of Black Monday ({worst_sd} sd against the S&P 500's typical
-    # day). Before 28 Nov the cards compared a 20-sd fall, the S&P's record and the model's 8-sd fall, which
-    # flattered the model (Opus review).
-    st.markdown(f"**How long to wait for a fall the size of Black Monday** ({cc['worst_sd']:.0f} sd, 19 October 1987)")
-    a, b, d = st.columns(3)
-    a.metric("If daily moves followed a bell curve", f"10{_power(cc['bm_bell'])} years",
-             help=f"A bell curve makes a fall this big almost impossible. Even a 20-sd fall, the size the project "
-                  f"proposal used, would come once in about 10{_power(ex.bell_crash_years(20))} years.",
-             border=True)
-    b.metric("The S&P 500", f"{spx['days'] / ex.YEAR_DAYS:.0f} years",
-             help="Black Monday happened once in the S&P 500's daily record since 1950.", border=True)
-    d.metric("The herding model", f"{cc['bm_model']:,.0f} years",
-             help=f"Over {len(nums['crashes']['days'])} simulated histories fed only bell-curve news: "
-                  f"{cc['bm_count']} falls this big, so the number is {c.wait_range(cc)}. Far closer than a "
-                  f"bell curve, but still rarer than in the S&P 500. Smaller crashes come sooner: an "
-                  f"{cc['size']}-sd fall about every "
-                  f"{cc['row']['model']:.0f} years.",
-             border=True)
+    a, b = st.columns([1.55, 1], gap="medium")
+    a.html(evidence_html(evidence_rows(spx, spx_r.values, nums, c.run_mixes(**run))))
+    b.html(wait_bars_html(cc, spx["days"] / ex.YEAR_DAYS))
 
-    st.subheader("How it works", anchor=False)
+    st.html("<div class='sec'><b>02</b>HOW WE CHECKED</div>")
     data = crowd_data()
     st.html(steps_html(spx_r.values, data["counts"][0] if data else [CROWD_TRADERS, 0, 0]))
 
-    st.subheader("Learn more", anchor=False)
-    st.caption("Everything below opens on a click: the model, the manual, how to read the charts, the words.")
+    with st.container(border=True, key="ready"):
+        a, b = st.columns([1.2, 1], vertical_alignment="center")
+        a.html("<div class='kick'>READY?</div><div style='font-size:1.25rem;font-weight:600;margin-top:4px'>"
+               "See the whole idea, step by step, in 3 minutes.</div>")
+        with b:
+            x, y, z = st.columns(3)
+            x.page_link("web/page_story.py", label="Start the story", icon=":material/arrow_forward:")
+            y.page_link("web/page_explore.py", label="Try the model", icon=":material/candlestick_chart:")
+            z.page_link("web/page_checks.py", label="See the checks", icon=":material/fact_check:")
+
+    st.html("<div class='sec'><b>03</b>LEARN MORE</div>")
+    with st.expander("The full answer, with every number", icon=":material/help:"):
+        st.markdown(short_answer(nums, spx, spx_r.values))
+        st.page_link("web/page_checks.py", label="Read the findings (Checks)", icon=":material/arrow_forward:")
     learn()
 
 
@@ -259,27 +281,28 @@ def learn():
 
     manual = st.expander("The full manual: every button and chart", icon=":material/menu_book:")
     manual.markdown(
+        "Move between the pages with the icons in the bar on the left (on a phone, the ☰ button at the top left opens it).\n\n"
         "1. **Story** walks through the argument in eight short steps. Read this first.\n"
         "2. **Test program** is where you try it yourself on stocks and other markets.\n"
-        "    - Everything that is not on the page itself is in **⚙ Settings**, the sidebar on the left (the ☰ "
-        "button at the top left on a phone).\n"
-        "    - Pick a market in **⚙ Settings**: choose a group (Indexes, Stocks or Commodities), then click a market. "
+        "    - The model's other dials, the chart switches, the share link and **Reset everything** are in "
+        "**Play with the settings**, under the chart.\n"
+        "    - Pick a market in the box beside the price: choose a group (Indexes, Stocks or Commodities), then click a market. "
         "Or type any stock symbol (a market's short code, for example `NVDA` for Nvidia) in the box beside it and press Enter.\n"
         "    - Use the range buttons (1D, 7D, YTD, 1Y, 5Y, 20Y, All) to change the time span. "
         "1D is one day and 7D is one week.\n"
         "    - 1D and 7D show prices within the day from Yahoo Finance: always for a ticker you type, and for a "
-        "market from the list once **Live prices** is on. That switch is in **⚙ Settings** too.\n"
+        "market from the list once **Live prices** is on. That switch is beside the price too.\n"
         "    - **Three things to try** at the top gives you three tasks, with a tick as you do each one.\n"
         "    - Switch the chart between four tabs: **Price**, **Watch a crash**, **How rare big days are** (with a "
         "Tail / Histogram switch) and **Bursts of wild days** (with a Bursts / Memory switch). Each has a **Try "
         "this** line under it. Move the mouse over a chart "
         "(or touch it on a phone) to read the exact values under it. Drag to zoom, double-click to zoom back "
         "out, and click a legend entry to hide a line.\n"
-        "    - **Presets** in the model panel on the right fill in the model's controls for you: **Wilder**, "
+        "    - **Presets** at the top fill in the model's controls for you: **Wilder**, "
         "**Best fit** (the S&P 500 fit), **Calmer** or **No herding**. Each says what to expect: with too little "
-        "herding the price runs away, and more herding calms it. **Reset everything** (in ⚙ Settings) takes you "
+        "herding the price runs away, and more herding calms it. **Reset everything** (in Play with the settings) takes you "
         "back to the start.\n"
-        "    - Move the herding strength on the right: the model reruns by itself (turn off **Run "
+        "    - Move the herding strength above the chart: the model reruns by itself (turn off **Run "
         "automatically** to use the **Run model** button instead). Each simulated history is added to the chart under "
         "**Every history on one chart**, so you can see how the tail exponent changes as you turn the dial.\n"
         "    - **Watch a crash** shows the model's own price, its true value and its traders day by day. "

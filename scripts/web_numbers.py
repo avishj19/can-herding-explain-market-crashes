@@ -1,6 +1,7 @@
 """Make web/numbers.json: the model results the web app shows on its Checks, Story, Test program and Findings pages.
 
-    python3 scripts/web_numbers.py          (about a minute on all cores)
+    python3 scripts/web_numbers.py          (about a minute on all cores; also writes web/hero.json)
+    python3 scripts/web_numbers.py --hero   (only web/hero.json, the Start page's top section: a few seconds)
 
 Same recipe as figures/RESULTS.md (scripts/make_figures.py, Fig 4): the S&P 500 fit, the 40 held-out
 seeds 1000-1039 that the fit never saw, and histories as long as the S&P 500 record (19,329 days) after
@@ -24,6 +25,16 @@ SWEEP_A1 = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0]
 SWEEP_SEEDS = calibrate.HELD_OUT_SEEDS[:10]
 PAPER_SEEDS = calibrate.HELD_OUT_SEEDS[:8]      # as Fig 2 (scripts/make_figures.py)
 PAPER_DAYS = 100_000
+
+
+def write_hero(path=None):
+    """Save explore.start_hero() (the Start page's top section) in web/hero.json: compact JSON, one line."""
+    path = path or ex.HERO_JSON
+    t0 = time.perf_counter()
+    d = ex.start_hero()
+    path.write_text(json.dumps(d, separators=(",", ":")) + "\n")
+    print(f"saved {path} ({path.stat().st_size / 1000:.0f} kB) in {time.perf_counter() - t0:.0f} s")
+    return d
 
 
 def main():
@@ -95,4 +106,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--hero"]:
+        write_hero()
+    elif sys.argv[1:]:
+        sys.exit("usage: python3 scripts/web_numbers.py [--hero]")
+    else:
+        main()
+        write_hero()

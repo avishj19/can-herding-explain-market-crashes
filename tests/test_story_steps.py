@@ -17,14 +17,14 @@ from test_web_pages import open_page  # noqa: F401
 pytestmark = pytest.mark.slow
 
 NUMBERS = json.loads((ROOT / "web" / "numbers.json").read_text())
-TITLES = ["Real markets have days a bell curve says should never happen",
-          "The idea: traders copy each other, like ants do",
-          "So we build a market of simulated traders and feed it bell-curve news",
-          "Experiment 1: with only value traders, daily moves follow a bell curve",
-          "Experiment 2: without herding, trend chasers make the price run away",
-          "Experiment 3: with herding, the model gets fat tails and bursts",
-          "How much herding? Guess first",
-          "The verdict: herding explains a lot, not everything"]
+TITLES = ["Real markets have days a bell curve calls impossible",
+          "Ants copy each other. So do traders",
+          "Build a market of simulated traders. Feed it calm news",
+          "Only value traders: a calm bell curve",
+          "Trend chasers, no copying: the price runs away",
+          "Let them copy: the S&P 500's fat tails",
+          "More copying: wilder or calmer? Guess first",
+          "Herding explains a lot. Not everything"]
 CHART_KEYS = {1: ["s1"], 2: ["s_ants"], 3: [], 4: ["s2"], 5: ["s3"], 6: ["s4", "s4b"], 7: [], 8: []}
 
 

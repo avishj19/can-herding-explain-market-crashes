@@ -115,7 +115,7 @@ def test_reset_everything(app):
     at = app()
     at.slider(key="in_a1").set_value(1.5).run()
     n_log = len(at.session_state["log"])
-    at.sidebar.button[0].click().run()
+    [b for b in at.button if b.label == "Reset everything"][0].click().run()     # in Play with the settings
     assert at.session_state["in_a1"] == pytest.approx(float(P["a1"]), abs=1e-12)
     assert at.session_state["asset"] == ("saved", "S&P 500")
     assert len(at.session_state["log"]) >= n_log
@@ -166,10 +166,11 @@ def test_start_here_numbers(open_page):
     at = open_page("web/page_guide.py")
     assert not at.exception
     cc = ex.crash_check(ex.web_numbers(), ex.log_returns(ex.saved_prices("S&P 500")).values)
-    vals = [m.value for m in at.metric]
+    # the three waits are bars since the dashboard redesign (29 Nov), in plain words
+    bars = [h.proto.body for h in at.get("html") if "How long until a crash like 19 October 1987" in h.proto.body]
+    assert len(bars) == 1
     p = math.floor(math.log10(cc["bm_bell"]))
-    assert p == 114 and vals[0] == "10¹¹⁴ years"
-    assert vals[1] == "77 years" and vals[2] == f"{cc['bm_model']:,.0f} years" == "1,534 years"
-    labels = [m.label for m in at.metric]
-    assert labels == ["If daily moves followed a bell curve", "The S&P 500", "The herding model"]
+    assert p == 114 and "10¹¹⁴ years" in bars[0]
+    assert "77 years" in bars[0] and f"{cc['bm_model']:,.0f} years" == "1,534 years" and "1,534 years" in bars[0]
+    assert all(x in bars[0] for x in ("Plain random noise", "Our copying market", "Real life"))
     assert "The full manual: every button and chart" in [e.label for e in at.expander]

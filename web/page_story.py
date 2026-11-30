@@ -1,7 +1,7 @@
 """Story: the argument in 8 guided steps (the redesign, docs/redesign/README.md item 4).
 
 One idea per screen: a headline, a few plain sentences, one big number and one chart. Next / Back
-buttons, a clickable step list and a progress bar; the current step is st.session_state["story_step"]
+buttons, a clickable row of steps across the top and a progress bar; the current step is st.session_state["story_step"]
 (0 to 7). Every number comes from herding/explore.py, web/common.py or the saved histories
 (web/numbers.json); nothing is typed in by hand. Wording follows docs/redesign/WORDING.md.
 """
@@ -29,14 +29,14 @@ GUESSES = {
 
 # the steps: (short name for the step list, headline that states the finding)
 STEPS = [
-    ("The puzzle", "Real markets have days a bell curve says should never happen"),
-    ("The idea", "The idea: traders copy each other, like ants do"),
-    ("The market", "So we build a market of simulated traders and feed it bell-curve news"),
-    ("Experiment 1", "Experiment 1: with only value traders, daily moves follow a bell curve"),
-    ("Experiment 2", "Experiment 2: without herding, trend chasers make the price run away"),
-    ("Experiment 3", "Experiment 3: with herding, the model gets fat tails and bursts"),
-    ("How much?", "How much herding? Guess first"),
-    ("The verdict", "The verdict: herding explains a lot, not everything"),
+    ("The puzzle", "Real markets have days a bell curve calls impossible"),
+    ("The idea", "Ants copy each other. So do traders"),
+    ("The market", "Build a market of simulated traders. Feed it calm news"),
+    ("Experiment 1", "Only value traders: a calm bell curve"),
+    ("Experiment 2", "Trend chasers, no copying: the price runs away"),
+    ("Experiment 3", "Let them copy: the S&P 500's fat tails"),
+    ("How much?", "More copying: wilder or calmer? Guess first"),
+    ("The verdict", "Herding explains a lot. Not everything"),
 ]
 LAST = len(STEPS) - 1
 
@@ -72,23 +72,32 @@ def story_css():
     p = c.pal()
     a, line, panel, mono = p["ACCENT"], p["LINE"], p["PANEL"], c.MONO
     return f"""<style>
-    .st-key-story_steps button {{justify-content: flex-start; text-align: left; border-radius: 2px; min-height: 2.5rem;
-        width: 100%; border: 1px solid transparent; background: transparent}}
-    .st-key-story_steps button p {{font-family: {mono}; font-size: .82rem !important; color: {p['MUTED']};
-        text-align: left}}
-    .st-key-story_steps button:hover {{border-color: {line}}}
-    .st-key-story_steps button[kind="primary"] {{background: {p['BUTTON']} !important}}
-    .st-key-story_steps button[kind="primary"] p {{color: {p['BUTTON_TEXT']} !important}}
+    /* the step list: one row of pills across the top (docs/redesign/dashboard.html, the story's stepper) */
+    .st-key-story_steps {{gap: .25rem; flex-wrap: wrap; padding: .5rem; border: 1px solid {line};
+        background: {panel}; border-radius: 8px; margin-bottom: .6rem}}
+    .st-key-story_steps button {{border-radius: 999px; min-height: 2rem; padding: .15rem .6rem;
+        border: 1px solid {line} !important; background: transparent}}
+    .st-key-story_steps button p {{font-family: {mono}; font-size: .78rem !important; color: {p['MUTED']};
+        white-space: nowrap}}
+    .st-key-story_card h2 {{font-size: 1.8rem !important; line-height: 1.25; margin: .2rem 0 .6rem}}
+    .st-key-story_steps button:hover p {{color: {p['REAL']}}}
     .story-eyebrow {{font-family: {mono}; font-size: .78rem; letter-spacing: .08em; color: {a}; margin: .6rem 0 0}}
-    .story-num {{margin: .8rem 0; padding: .6rem .9rem; background: {panel}; border: 1px solid {line};
-        border-left: 3px solid {a}}}
-    .story-num .n {{display: block; font-family: {mono}; font-variant-numeric: tabular-nums; font-size: 2rem;
-        font-weight: 600; color: {p['REAL']}; line-height: 1.2}}
-    .story-num .w {{display: block; color: {p['TEXT2']}; font-size: .86rem; margin-top: .15rem}}
-    .story-note {{color: {p['TEXT2']}; font-size: .92rem; margin: .5rem 0; padding: .45rem .7rem;
-        border-left: 3px solid {line}; background: {p['FAINT']}}}
-    .story-note::before {{content: "WHAT TO NOTICE ▸  "; font-family: {mono}; font-size: .78rem; font-weight: 600;
-        letter-spacing: .06em; color: {a}}}
+    /* the mock-up's look (docs/redesign/terminal.html): a big amber number, no box; a pink "what to notice" */
+    .story-kick {{font-family: {mono}; font-size: .8rem; font-weight: 600; letter-spacing: .14em; color: {a};
+        margin: .2rem 0 1rem}}
+    .story-num {{margin: 1rem 0}}
+    .story-num .n {{display: block; font-family: {mono}; font-variant-numeric: tabular-nums; font-size: 2.9rem;
+        font-weight: 700; color: {a}; line-height: 1.05}}
+    .story-num .w {{display: block; font-family: {mono}; color: {p['TEXT2']}; font-size: .88rem; margin-top: .3rem}}
+    .story-note {{color: {p['TEXT2']}; font-size: 1rem; margin: .5rem 0; padding: .55rem .8rem;
+        border-left: 3px solid {p['MIXC']['herding']}; background: rgba(242,167,218,.07); border-radius: 0 6px 6px 0}}
+    .story-note::before {{content: "WHAT TO NOTICE ▸  "; font-family: {mono}; font-size: .78rem; font-weight: 700;
+        letter-spacing: .05em; color: {p['MIXC']['herding']}}}
+    .st-key-story_steps button[kind="primary"] {{background: {p['REAL']} !important; border-color: {p['REAL']} !important;
+        box-shadow: 0 0 14px rgba(255,160,40,.18)}}
+    .st-key-story_steps button[kind="primary"] p {{color: {p['CARD']} !important; font-weight: 700}}
+    .st-key-story_card [data-testid="stProgress"] > div > div {{height: 3px}}
+    .st-key-story_card [data-testid="stProgress"] [role="progressbar"] div div {{box-shadow: 0 0 10px {a}}}
     .story-kinds {{display: grid; gap: .6rem}}
     .story-kind {{display: grid; grid-template-columns: 120px 1fr; gap: .9rem; align-items: center; padding: .6rem .8rem;
         background: {panel}; border: 1px solid {line}}}
@@ -99,7 +108,10 @@ def story_css():
     ul.story-verdict li {{display: grid; grid-template-columns: 2rem 1fr; padding: .55rem .8rem; background: {panel};
         border: 1px solid {line}; line-height: 1.55}}
     ul.story-verdict li .m {{font-family: {mono}; font-weight: 700; color: {a}}}
-    .story-short {{font-size: 1.1rem; color: {p['REAL']}; line-height: 1.55; margin: .3rem 0 .5rem}}
+    .st-key-story_card [data-testid="stExpander"] p {{font-size: 1rem; line-height: 1.65}}
+    .story-plain {{color: {p['TEXT2']}; font-size: .95rem; margin: 0 0 .6rem}}
+    .story-plain b {{color: {p['REAL']}}}
+    .story-short {{font-size: 1.2rem; color: {p['REAL']}; line-height: 1.55; margin: .3rem 0 .5rem}}
     @media (prefers-reduced-motion: no-preference) {{
         /* the step's title types itself in, left to right */
         .st-key-story_card h2 {{animation: story-type .8s steps(36) both}}
@@ -119,8 +131,9 @@ def story_css():
 # a short burst over the page. Both are small scripts in the page; they change nothing but the drawing.
 COUNT_UP = """<script>
 (function () {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;   // no count-up; the keys still work
   function run() {
+    if (still) return;
     document.querySelectorAll(".story-num .n").forEach(el => {
       if (el.dataset.done === el.textContent) return;
       const m = el.textContent.match(/^([0-9][0-9,]*(?:[.][0-9]+)?)(.*)$/);
@@ -135,6 +148,15 @@ COUNT_UP = """<script>
     });
   }
   setTimeout(run, 60); setTimeout(run, 400);
+  if (!window.__storyKeys) {          // ← and → press the page's own Back and Next buttons (once per page load)
+    window.__storyKeys = true;
+    document.addEventListener("keydown", ev => {
+      if (/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
+      const key = {ArrowRight: "story_next", ArrowLeft: "story_back"}[ev.key];
+      const btn = key && document.querySelector(".st-key-" + key + " button");
+      if (btn && !btn.disabled) { ev.preventDefault(); btn.click(); }
+    });
+  }
 })();
 </script>"""
 
@@ -180,11 +202,29 @@ def notice(text):
     st.markdown(f"<div class='story-note'>{text}</div>", unsafe_allow_html=True)
 
 
+def two_columns():
+    """The step card: the words on the left, about as wide as the chart on the right."""
+    return st.columns([1, 1.15], gap="large")
+
+
+BIG = 4      # a big day: a move of more than 4 sd (the site's definition, said on step 1)
+
+
+def mark_big(fig):
+    """A labeled dotted line at 4 sd on a log-log tail chart. The line is drawn as a plain trace (its x is the
+    data value 4); the label's x on a log axis is given as log10(4), as plotly asks for annotations."""
+    fig.add_scatter(x=[BIG, BIG], y=[1e-5, 1], mode="lines", line=dict(color=c.GUIDE, dash="dot", width=1),
+                    showlegend=False, hoverinfo="skip", name=f"{BIG} sd")
+    fig.add_annotation(x=math.log10(BIG), y=1, yref="paper", text=f"{BIG} sd", showarrow=False,
+                       xanchor="left", yanchor="top", xshift=4, font=dict(size=11, color=c.MUTED))
+    return fig
+
+
 # ---------------------------------------------------------------------------------- the eight steps
 def step_puzzle(ctx):
     spx, spx_r = ctx["spx"], ctx["spx_r"]
     years = ex.bell_crash_years(20)
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     with left:
         more_line('Real markets have days that a bell curve calls impossible.')
         with st.expander("More detail", icon=":material/expand_more:"):
@@ -202,7 +242,8 @@ def step_puzzle(ctx):
         bignum(f"{spx['big_days']} days", f"beyond 4 sd since 1950. A bell curve expects {spx['bell_big_days']:.1f}.")
     with right:
         c.color_key("real", "bell")
-        c.show(c.tail_chart([("S&P 500", spx_r.values, dict(color=c.REAL, width=3))], height=360), key="s1")
+        c.show(mark_big(c.tail_chart([("S&P 500", spx_r.values, dict(color=c.REAL, width=3))], height=360)),
+               key="s1")
         notice("Right of 4 sd, the bell curve drops away. The white S&P 500 line keeps going.")
         c.hint("Across: size of the day's move in sd. Up: share of days at least that big. Each step down is 10 "
                "times rarer. Higher means more common.")
@@ -210,7 +251,7 @@ def step_puzzle(ctx):
 
 def step_idea(ctx):
     (steps, counts), sim, exact, tv = _ants(**ANTS)
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     with left:
         more_line('Give ants two equal food sources: they crowd onto one, then switch all at once. That copying is **herding**.')
         with st.expander("More detail", icon=":material/expand_more:"):
@@ -234,7 +275,14 @@ def step_idea(ctx):
         c.style(fig, 400)
         fig.update_layout(bargap=0)
         fig.update_xaxes(title="Steps (millions)", row=1, col=1)
-        fig.update_yaxes(title="Ants at source A", row=1, col=1)
+        fig.update_yaxes(title="Ants at source A", range=[0, ANTS["N"]], row=1, col=1)
+        # faint bands for "nearly everyone at one source": the top and bottom fifth of the ants
+        fifth = ANTS["N"] / 5
+        for lo, hi, words, pos in ((ANTS["N"] - fifth, ANTS["N"], "almost all at A", "top right"),
+                                   (0, fifth, "almost all at B", "bottom right")):
+            fig.add_hrect(y0=lo, y1=hi, fillcolor=c.MIX["herding"][2], opacity=0.07, line_width=0, layer="below",
+                          annotation_text=words, annotation_position=pos,
+                          annotation_font=dict(size=11, color=c.MUTED), row=1, col=1)
         fig.update_xaxes(title="Ants at source A", row=2, col=1)
         fig.update_yaxes(title="Share of time", row=2, col=1)
         c.show(fig, key="s_ants")
@@ -247,9 +295,11 @@ def step_idea(ctx):
 
 def step_market(ctx):
     p, run = ctx["p"], ctx["run"]
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     with left:
         more_line('Value traders pull the price back to its true value. Trend chasers copy the crowd. The news stays calm.')
+        st.markdown("<p class='story-plain'>On the Start page they had plain names: <b>careful buyers</b> are what "
+                    "economists call value traders, and <b>copycats</b> are trend chasers.</p>", unsafe_allow_html=True)
         with st.expander("More detail", icon=":material/expand_more:"):
             st.markdown(f"The model is a market of **{int(p['N'])} simulated traders** (Lux and Marchesi, *Nature*, 1999). "
                         f"Every trader is one of three kinds, and switches to whichever kind is making more money.")
@@ -270,7 +320,7 @@ def step_value_traders(ctx):
     fund, spx = ctx["mixes"]["fundamentalists"][0], ctx["spx"]
     k = ctx["nums"]["checks"]["fundamentalists"]["kurtosis"]
     s, sk = ex.summary(fund), ex.spread(k)
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     with left:
         more_line('Switch the trend chasers off: the market moves just like its calm news.')
         with st.expander("More detail", icon=":material/expand_more:"):
@@ -285,8 +335,8 @@ def step_value_traders(ctx):
         notice("The model's line sits right on top of the dotted bell curve.")
     with right:
         c.color_key("bell", "fundamentalists")
-        c.show(c.tail_chart([("Value traders only", fund, c.mix_line("fundamentalists", 3))],
-                            height=360, guide=False), key="s2")
+        c.show(mark_big(c.tail_chart([("Value traders only", fund, c.mix_line("fundamentalists", 3))],
+                                     height=360, guide=False)), key="s2")
         c.hint("Across: size of the day's move in sd. Up: share of days at least that big.")
 
 
@@ -296,7 +346,7 @@ def step_run_away(ctx):
     day = mixes["chartists"][1]
     day = day if day is not None and day >= 1 else None     # (a run-away during the warm-up has no story)
     story = c.runaway_story(run["seed"], day) if day is not None else None
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     with left:
         more_line("Trend chasers who do not copy each other: a rise brings more buying, and the price runs away.")
         with st.expander("More detail", icon=":material/expand_more:"):
@@ -328,6 +378,8 @@ def step_run_away(ctx):
             # a neutral color: red means a loss on this site, and this is a bubble (the price shoots up)
             fig.add_annotation(x=days_[-1], y=story["gap_cap"], text="off the chart", showarrow=True,
                                arrowcolor=c.GUIDE, font=dict(color=c.MUTED, size=11), ax=-60, ay=12, row=2, col=1)
+            fig.add_annotation(x=days_[-1], y=z[-1], text="runs away", showarrow=True, arrowcolor=c.GUIDE,
+                               font=dict(color=c.MUTED, size=11), ax=-70, ay=20, xanchor="right", row=1, col=1)
             c.style(fig, 400)
             fig.update_yaxes(tickformat=".0%", range=[0, 1], title="Trend chasers", row=1, col=1)
             fig.update_yaxes(tickformat=".0%", title="Price above true value", row=2, col=1)
@@ -344,7 +396,7 @@ def step_herding(ctx):
     hs = ex.summary(herd)
     tails = ex.spread(nums["checks"]["herding"]["tail"])
     cc = ex.crash_check(nums, spx_r.values)
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     with left:
         more_line("Let trend chasers copy the crowd's mood: optimism spreads, then collapses. Fat tails and bursts appear.")
         with st.expander("More detail", icon=":material/expand_more:"):
@@ -367,8 +419,9 @@ def step_herding(ctx):
         notice("The model's line follows the S&P 500's far past 4 sd. The bell curve drops away long before.")
     with right:
         c.color_key("real", "bell", "herding")
-        c.show(c.tail_chart([("S&P 500", spx_r.values, dict(color=c.REAL, width=3)),
-                             ("Trend chasers who herd", herd, c.mix_line("herding", 3))], height=330), key="s4")
+        c.show(mark_big(c.tail_chart([("S&P 500", spx_r.values, dict(color=c.REAL, width=3)),
+                                      ("Trend chasers who herd", herd, c.mix_line("herding", 3))], height=330)),
+               key="s4")
         z = ex.moves_in_sd(herd)
         x, y = c.thin(np.arange(len(z)), z)
         fig = go.Figure(go.Scatter(x=x, y=y, mode="lines", line=dict(color=c.MIX["herding"][2], width=1),
@@ -386,7 +439,7 @@ def step_how_much(ctx):
     p = ctx["p"]
     fit, strong = ex.sweep_at(nums, float(p["a1"])), ex.sweep_at(nums, 1.6)
     edge, none = ex.sweep_at(nums, 0.8), ex.sweep_at(nums, 0.0)
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     shown = False
     with left:
         st.markdown("**Guess first.** If trend chasers copy each other more and more (herding strength, a1, goes "
@@ -444,7 +497,7 @@ def step_verdict(ctx):
         ("✗", "<b>Daily reversal and fading tails.</b> The model's prices reverse a little from one day to the next, which the S&amp;P 500's "
               "do not, and its fat tails fade over a few weeks somewhat faster."),
     ]
-    left, right = st.columns([1, 1.4], gap="large")
+    left, right = two_columns()
     with left:
         more_line('Fed only calm news, herding makes most of what makes markets wild. Not everything.')
         with st.expander("More detail", icon=":material/expand_more:"):
@@ -475,8 +528,7 @@ RENDER = [step_puzzle, step_idea, step_market, step_value_traders, step_run_away
 # ---------------------------------------------------------------------------------- the page
 def page():
     st.html(story_css())
-    st.title("The argument in 8 steps", anchor=False)
-    c.lead("Each step adds one thing and shows what changes. About 3 minutes.")
+    st.markdown("<div class='story-kick'>THE ARGUMENT IN 8 STEPS · ABOUT 3 MINUTES</div>", unsafe_allow_html=True)
 
     _, spx_r, spx = c.saved_asset("S&P 500")
     run = c.default_run()
@@ -486,26 +538,24 @@ def page():
     ctx = dict(spx=spx, spx_r=spx_r, run=run, mixes=mixes, nums=c.numbers(), p=p)
 
     st.session_state["story_step"] = i = step_now()
-    menu, card = st.columns([1, 4], gap="large")
-    with menu:
-        with st.container(key="story_steps"):
-            for j, (short, _) in enumerate(STEPS):
-                label = f"{'✓ ' if j < i else ''}{j + 1}  {short}"
-                st.button(label, key=f"story_go_{j}", on_click=move, kwargs=dict(step=j),
-                          type="primary" if j == i else "secondary", width="stretch")
-    with card:
-        with st.container(key="story_card"):
-            st.progress((i + 1) / len(STEPS))
-            st.markdown(f"<div class='story-eyebrow'>STEP {i + 1} OF {len(STEPS)}</div>", unsafe_allow_html=True)
-            st.header(STEPS[i][1], anchor=False)
-            RENDER[i](ctx)
-        st.html(COUNT_UP, unsafe_allow_javascript=True)
-        back, mid, nxt = st.columns([1, 3, 1])
-        back.button("Back", key="story_back", on_click=move, kwargs=dict(by=-1), disabled=i == 0,
-                    icon=":material/arrow_back:", width="stretch")
-        mid.caption("Use Back and Next, or click a step on the left.")
-        nxt.button("Next", key="story_next", on_click=move, kwargs=dict(by=1), disabled=i == LAST,
-                   type="primary", icon=":material/arrow_forward:", width="stretch")
-
+    # the step list across the top: one pill per step, a check on finished steps, the current one filled
+    with st.container(key="story_steps", horizontal=True):
+        for j, (short, _) in enumerate(STEPS):
+            label = f"{'✓ ' if j < i else ''}{j + 1}  {short}"
+            st.button(label, key=f"story_go_{j}", on_click=move, kwargs=dict(step=j),
+                      type="primary" if j == i else "secondary", width="content")
+    # the step card, full width: words on the left, the chart on the right
+    with st.container(key="story_card"):
+        st.progress((i + 1) / len(STEPS))
+        st.markdown(f"<div class='story-eyebrow'>STEP {i + 1} OF {len(STEPS)}</div>", unsafe_allow_html=True)
+        st.header(STEPS[i][1], anchor=False)
+        RENDER[i](ctx)
+    st.html(COUNT_UP, unsafe_allow_javascript=True)
+    back, mid, nxt = st.columns([1, 4, 1])
+    back.button("Back", key="story_back", on_click=move, kwargs=dict(by=-1), disabled=i == 0,
+                icon=":material/arrow_back:", width="stretch")
+    mid.caption("Back and Next, the ← → keys, or click a step at the top.")
+    nxt.button("Next", key="story_next", on_click=move, kwargs=dict(by=1), disabled=i == LAST,
+               type="primary", icon=":material/arrow_forward:", width="stretch")
 
 page()

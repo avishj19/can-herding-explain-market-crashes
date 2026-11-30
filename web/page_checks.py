@@ -45,13 +45,24 @@ def _ant_words(eps, th):
     return "split about evenly"
 
 
+DATA_CSS = """<style>
+[class*="st-key-data_"] h4{font-size:.95rem;margin:0;padding:0}
+[class*="st-key-data_"] .data-note{color:__MUTED__;font-size:12px}
+</style>"""
+
+
 def see_data(key, rows, filename):
-    """The numbers behind a check's chart, one click away, and the same table as a CSV file to download
-    (built here from the rows shown; nothing is fetched)."""
-    with st.expander("See the data", icon=":material/table:"):
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", height=min(320, 38 + 35 * len(rows)))
-        st.download_button("Download as CSV", pd.DataFrame(rows).to_csv(index=False), file_name=filename,
-                           mime="text/csv", key=f"csv_{key}", icon=":material/download:")
+    """The numbers behind a check's chart, shown right under it in a card titled "The data" (no click
+    needed), with the same table as a CSV file to download beside the title (built here from the rows
+    shown; nothing is fetched). One helper for all five checks (redesign, 29 Nov 2026)."""
+    df = pd.DataFrame(rows)
+    with st.container(border=True, key=f"data_{key}"):
+        head, button = st.columns([3, 1], vertical_alignment="center")
+        head.markdown("#### The data")
+        head.html("<span class='data-note'>the numbers behind the chart · the same as the CSV</span>")
+        button.download_button("Download as CSV", df.to_csv(index=False), file_name=filename,
+                               mime="text/csv", key=f"csv_{key}", icon=":material/download:", width="stretch")
+        st.dataframe(df, hide_index=True, width="stretch", height=min(320, 38 + 35 * len(rows)))
 
 
 def pick_history(key, seeds):
@@ -147,7 +158,8 @@ def page():
     st.title("Checks", anchor=False)
     c.lead(f"The proposal's checks, in its order. Model numbers: {len(seeds)} simulated histories of "
            f"{rec['days']:,} days, each picked by a number called a seed that was never used to fit the settings. "
-           f"Play with each check; “See the data” under it shows the numbers.")
+           f"Play with each check; “The data” under it shows the numbers.")
+    st.html(DATA_CSS.replace("__MUTED__", c.pal()["MUTED"]))
     spx_r = c.saved_asset("S&P 500")[1].values
     rows = ex.crash_table(nums, spx_r)
     cc = ex.crash_check(nums, spx_r)

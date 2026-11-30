@@ -72,3 +72,74 @@ review's 7 fixes. Live site: https://herding-crashes.streamlit.app (sleeps when 
 - Checks: "Pick a history" on checks 2 and 3, fall-size slider on check 4, "See the data" + CSV on every check.
 - Stress test: fixed its All-markets table pick (the new data tables also have a tail column). 0 failures.
 - NOT committed. Avish writes the commit message(s) (rule 5). Not pushed.
+
+## 29 Nov night: OVERNIGHT BUILD of the approved mock-up docs/redesign/dashboard.html (Avish: "Yes, build it")
+Finish line: all tests pass, stress test 0 failures, every number from explore/numbers.json, browser click-through,
+nothing committed or pushed (Avish writes commit messages in the morning). Stages (tick as done):
+1. [x] blue theme + orange frame + Inter font (common.PALETTES, .streamlit/config.toml)
+2. [x] sidebar icon rail as the only navigation (st.navigation position sidebar); Test-program settings move onto the page
+3. [x] Start in plain words (hero, crowd grid, evidence table, wait bars, how we checked, ready card, Learn more)
+4. [x] Story: steps across the top, wide card, plain-word bridge in step 3 (careful buyers = value traders)
+5. [x] Test program: three things to try at top, quote + Live + market picker, slider restyle, Play with the settings
+6. [x] Checks "The data" tables shown; Sources: data timeline (explore.data_spans) + figures
+7. [x] number tick animation (scramble + green/red flash), click to tick
+8. [x] full tests + stress test + click-through; morning report here
+Decisions made without Avish (overnight) are listed under "Decisions" below.
+### Decisions
+- Colors: mock-up palette, each pair checked against the readability tests (text 4.5:1, lines 3:1). DOWN is #D9666D
+  (the mock-up's #C2585F failed 4.5:1 on black). Primary buttons are light gray; orange stays the frame only.
+- Navigation: st.navigation(position="sidebar"), styled as a 96-px icon rail (orange H, icon over label, open page
+  marked orange). On phones Streamlit keeps it behind the ☰ button. The old top-nav CSS rules are left in (harmless;
+  tests still check them).
+- Start: crowd is now a 25x20 dot grid; the buy/sell copycats use the site's up/down green and red (buying/selling
+  is up/down pressure); expert names are in each legend's hover text. The three wait cards became bars (test updated:
+  same three numbers). The full "Short answer" with every number stays, under Learn more.
+- Number tick: one script in common.SITE_SCRIPT watches for numbers named data-k and ticks them when they change
+  between redraws; any .num ticks on click. Board prices are named (board-<market>).
+- Board: now a rounded card (test updated on purpose).
+- Subagents (Avish: "use subagents"): Story, Test program, Checks+Sources built in parallel, one owner per file.
+- Overnight result (29 Nov, ~2:30 am): ALL 8 STAGES DONE. Full suite 1,355 passed / 0 failed (slow tests included);
+  web stress test 0 failures; browser click-through of all five pages, no script errors. NOT committed, NOT pushed.
+- Start has no button under the board any more ("Start the story" is in its Ready card at the end; test updated).
+- Manual (Start > Learn more) now says the settings are in "Play with the settings" under the chart (test updated).
+- Test program agent: settings moved from the sidebar onto the page (Play with the settings card); new "New" seed
+  button (tested). Story agent: steps across the top, 4-sd line, ants bands, runaway arrow, value-trader bridge line.
+  Checks+Sources agent: "The data" cards (visible, with CSV), explore.data_spans (tested), timeline + figures.
+- Small open item: on Checks, the "Download as CSV" button label is cut short in its narrow card.
+- MORNING, for Avish: look at http://localhost:8501 (or the live site after a push), then write commit messages
+  (suggested split: theme+rail / Start / Story / Test program / Checks+Sources / tests+notes). Rule 9 still open.
+- 29 Nov morning: retest against the mock-up. Checklists read from the live pages: Start, Story, Test program, Checks
+  match; Sources confirmed the night before. Gap found and fixed: the mock-up's motion was missing on the real site
+  (glow under the mouse on cards, the orange scroll line, Start's sections fading in, numbers counting up). Added in
+  common.SITE_SCRIPT; reveal works from positions on scroll (not IntersectionObserver, which background tabs pause), and
+  a counted number always shows its real value after 1 s. Tests: 1,353 passed + the 2 that "timed out" pass alone;
+  the timeouts came from the Mac's maintenance sleeps on battery (clock jumps past AppTest's 600 s limit). Stress test
+  0 failures. NOT committed, NOT pushed.
+
+## 29 Nov, afternoon: demo-award planning (no code changed)
+- Avish's scope check: (a) live market board does not help the question (shows prices, not who copies whom) -> cut or
+  hide; (b) All markets: keep, reason = same tail ~3 in other markets is a test the S&P-only fit was not tuned for;
+  (c) number tick is decoration -> calm it (no casino red/green flash). Avish has not yet confirmed (b) in his own words.
+- Agreed plan before Dec 1 (fixes only): 1. slider first on Start, terminal look pushed down, tick calmed;
+  2. rehearse docs/demo_pitch.md (section 2 still needs Avish's own words); 3. Q&A drill (Claude plays a visitor).
+- POSTPONED by Avish (rule 9, bring back at the next stop): the check "If herding strength stays the same but there
+  are fewer trend chasers, crashes become ___ because ___." Also correct his crash mechanism: herding strength a1 is
+  fixed; before a crash the chartist share z rises and the mood flips together (not "everyone buys so people sell").
+- PARKED until after Dec 1 (rule 6): a "Great Depression" feature in the Test program. Open questions for Avish: 1929
+  crash or the Depression? real 1929 prices beside a simulated crash (honest) vs a re-enactment (not possible)?
+  not hidden (demo visitors won't find it); one sentence on how it helps the question.
+
+## 29 Nov, afternoon: HerdCast top section built into the real Start page (NOT committed)
+- Mock-up docs/redesign/refocus.html approved ("its good"), then built: web/start_hero.py + web/start_hero/index.html
+  (static component; all motion in the browser), numbers from explore.start_hero() saved in web/hero.json
+  (`python3 scripts/web_numbers.py --hero`; numbers.json untouched). Title "HerdCast": tab, rail logo, top bar, kicker.
+- Builders ran on Sonnet, review on Opus (memory rule). The best-fit stop uses the exact fitted a1 (1.0844): 103 big days
+  (the mock-up's 95 came from a rounded 1.08, so its chart and replay were two different markets).
+- Opus review fixes (Avish typed `override:` on rule 2 for these, quiz promised after): the replay's closing sentence now comes
+  from explore.replay_summary (tested): the fall runs from the highest price before the biggest one-day fall to the lowest at or
+  after it (before, at 0.9, 1.0 and 1.2 it described an earlier stretch that missed the plunge); price-vs-value color line was
+  behind a comment; reading lines follow the numbers ("Wilder." only when big days > best fit); "bell curve: 1.2" from
+  explore.bell_big_days; dots and labels count big days as MORE than 4 sd; hover news only on its own point; chart day = move + 1.
+- Tests: tests/test_start_hero.py (Python numbers), tests/test_start_hero_page.py (page). Full suite 1,445 passed; stress test 0.
+- Still open: the older Start sections below the hero still say "Pretend market" / "Huge days" (WORDING.md); the number tick
+  still flashes red/green (Avish earlier asked to calm it); commit messages are Avish's (rule 5).

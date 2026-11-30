@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- The herding-strength slider of the Test program (redesign, 29 Nov 2026; the mock-up's slider in
+     restyled 29 Nov to docs/redesign/dashboard.html; a Streamlit component). It only draws and reports: it sends the
+     value back when the visitor lets go (or after arrow keys), and web/herd_slider.py puts that value in the
+     page's own herding slider, which runs the model. Protocol: Streamlit's component messages (postMessage). -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* the mock-up's look (docs/redesign/dashboard.html, .hs): a slim track, a white round thumb with a soft
+     glow, the filled part going from the trend chasers' color to the site's blue-gray, quiet marks */
+  :root {--a: #8C9DBD; --text: #E6E7ED; --muted: #95969E; --dim: #5F6068; --line: #2C2E34;
+    --ease: cubic-bezier(.2,.8,.2,1); --mono: 'JetBrains Mono', ui-monospace, monospace}
+  html, body {margin: 0; background: transparent; font: 13.5px/1.5 Inter, system-ui, sans-serif; color: var(--text);
+    font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none}
+  .head {display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 2px 0}
+  .lbl {font-size: 15px; font-weight: 600}
+  .val {font: 600 15px var(--mono); min-width: 3.2ch; margin-left: 2px}
+  .zone {font: 500 11.5px var(--mono); letter-spacing: .04em; padding: 1px 7px; border-radius: 6px;
+    background: #121216; border: 1px solid var(--line); transition: color .2s, border-color .2s}
+  .hint {margin-left: auto; font-size: 12px; color: var(--muted)}
+  .hs {position: relative; height: 58px; margin: 14px 22px 0; touch-action: none; cursor: pointer; outline: none}
+  .rail {position: absolute; left: 0; right: 0; top: 20px; height: 6px; border-radius: 3px; background: var(--line)}
+  .fill {position: absolute; left: 0; top: 20px; height: 6px; border-radius: 3px; pointer-events: none}
+  .tick {position: absolute; top: 15px; width: 2px; height: 16px; margin-left: -1px; background: var(--line); border-radius: 1px}
+  .tick.fit {background: var(--a)}
+  .tl {position: absolute; top: 36px; transform: translateX(-50%); font-size: 11.5px; color: var(--dim); white-space: nowrap;
+    cursor: pointer; padding: 0 4px; border-radius: 4px; transition: color .14s}
+  .tl:hover, .tl.on {color: var(--text)}
+  .thumb {position: absolute; top: 23px; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+    background: var(--text); box-shadow: 0 0 0 5px rgba(230,231,237,.08), 0 2px 8px rgba(0,0,0,.6);
+    transition: transform .14s var(--ease), box-shadow .14s; cursor: grab}
+  .thumb.snap {transition: left .28s var(--ease), transform .14s, box-shadow .14s}
+  .fill.snap {transition: width .28s var(--ease)}
+  .hs:hover .thumb, .hs:focus-visible .thumb {box-shadow: 0 0 0 8px rgba(230,231,237,.10), 0 2px 8px rgba(0,0,0,.6)}
+  .hs.drag .thumb {transform: scale(1.15); cursor: grabbing; box-shadow: 0 0 0 12px rgba(230,231,237,.12)}
+  .bub {position: absolute; top: -12px; transform: translateX(-50%); font: 600 11.5px var(--mono); color: #020203;
+    background: var(--text); padding: 1px 7px; border-radius: 6px; opacity: 0; transition: opacity .14s; pointer-events: none}
+  .hs.drag .bub, .hs:hover .bub {opacity: 1}
+  @media (prefers-reduced-motion: reduce) {.thumb, .thumb.snap, .fill.snap {transition: none}}
+</style></head>
+<body>
+<div class="head"><span class="lbl">Herding strength</span><span class="val" id="val">-</span>
+  <span class="zone" id="zone"></span><span class="hint">drag · click a mark · ← → (Shift: bigger steps)</span></div>
+<div class="hs" id="hs" tabindex="0" role="slider" aria-label="Herding strength" aria-valuemin="0" aria-valuemax="2">
+  <div class="rail" id="rail"></div><div class="fill" id="fill"></div>
+  <div class="thumb" id="thumb"></div><div class="bub" id="bub"></div>
+</div>
+<script>
+(function () {
+  const send = (type, extra) => window.parent.postMessage(Object.assign({isStreamlitMessage: true, type}, extra), "*");
+  const $ = id => document.getElementById(id);
+  const hs = $("hs"), thumb = $("thumb"), fill = $("fill"), bub = $("bub");
+  let A = null, value = null, dragging = false, keyTimer = null, built = false;
+
+  const clamp = v => Math.min(A.hi, Math.max(A.lo, v));
+  const round = v => Math.round(v * 100) / 100;
+  const pct = v => (v - A.lo) / (A.hi - A.lo) * 100;
+  // pull a value onto a mark when it lands close to one, so the saved runs are easy to hit
+  const magnet = v => { for (const m of A.marks) if (Math.abs(v - m.v) <= A.magnet) return m.v; return v; };
+  function zone(v) {          // the same words as page_explore.a1_zone
+    if (v <= A.edge) return ["RUNS AWAY", A.c.chaser];
+    if (Math.abs(v - A.fit) <= 0.05) return ["BEST FIT", A.c.accent];
+    return v < A.fit ? ["WILDER", A.c.chaser] : ["CALMER", A.c.value];
+  }
+  function draw(v, snap) {
+    thumb.classList.toggle("snap", !!snap); fill.classList.toggle("snap", !!snap);
+    thumb.style.left = pct(v) + "%"; fill.style.width = pct(v) + "%"; bub.style.left = pct(v) + "%";
+    bub.textContent = v.toFixed(2); $("val").textContent = v.toFixed(2);
+    const [z, col] = zone(v), el = $("zone");
+    el.textContent = z; el.style.color = col; el.style.borderColor = col + "66";
+    document.querySelectorAll(".tl").forEach(t => t.classList.toggle("on", Math.abs(+t.dataset.v - v) < 1e-9));
+    hs.setAttribute("aria-valuenow", v.toFixed(2));
+  }
+  function commit(v) {        // tell the page; it reruns the model
+    value = round(clamp(v)); draw(value, true);
+    send("streamlit:setComponentValue", {value, dataType: "json"});
+  }
+  function build() {
+    const root = document.documentElement.style;
+    root.setProperty("--a", A.c.accent);
+    if (A.c.text) root.setProperty("--text", A.c.text);
+    if (A.c.muted) root.setProperty("--muted", A.c.muted);
+    if (A.c.line) root.setProperty("--line", A.c.line);
+    fill.style.background = `linear-gradient(90deg, ${A.c.chaser}, ${A.c.accent})`;
+    A.marks.forEach(m => {
+      const t = document.createElement("div"); t.className = "tick" + (m.fit ? " fit" : ""); t.style.left = pct(m.v) + "%"; hs.appendChild(t);
+      const l = document.createElement("div"); l.className = "tl"; l.dataset.v = m.v; l.style.left = pct(m.v) + "%"; l.textContent = m.label;
+      l.addEventListener("pointerdown", ev => { ev.stopPropagation(); commit(m.v); }); hs.appendChild(l);
+    });
+    built = true;
+  }
+  const at = ev => { const r = hs.getBoundingClientRect(); return clamp(A.lo + (ev.clientX - r.left) / r.width * (A.hi - A.lo)); };
+  hs.addEventListener("pointerdown", ev => { if (!A) return; hs.setPointerCapture(ev.pointerId); dragging = true; hs.classList.add("drag"); draw(round(at(ev))); });
+  hs.addEventListener("pointermove", ev => { if (dragging) draw(round(at(ev))); });
+  const end = ev => { if (!dragging) return; dragging = false; hs.classList.remove("drag"); commit(magnet(round(at(ev)))); };
+  hs.addEventListener("pointerup", end); hs.addEventListener("pointercancel", end);
+  hs.addEventListener("keydown", ev => {
+    if (!A || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(ev.key)) return;
+    ev.preventDefault();
+    const step = ev.shiftKey ? 0.1 : 0.01;
+    let v = value;
+    if (ev.key === "Home") v = A.lo; else if (ev.key === "End") v = A.hi;
+    else v += (ev.key === "ArrowRight" || ev.key === "ArrowUp" ? step : -step);
+    value = round(clamp(v)); draw(value);
+    clearTimeout(keyTimer); keyTimer = setTimeout(() => commit(value), 450);   // run once the keys stop
+  });
+  window.addEventListener("message", ev => {
+    if (!ev.data || ev.data.type !== "streamlit:render") return;
+    A = ev.data.args;
+    if (!built) build();
+    if (!dragging) { value = round(A.value); draw(value); }
+    send("streamlit:setFrameHeight", {height: document.body.scrollHeight + 4});
+  });
+  send("streamlit:componentReady", {apiVersion: 1});
+})();
+</script>
+</body></html>

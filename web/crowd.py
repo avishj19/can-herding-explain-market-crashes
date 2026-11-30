@@ -29,73 +29,69 @@ def crowd_data():
 # a canvas the browser animates; Python only fills in the numbers and the colors. One trader per dot,
 # grouped by what each is doing that day; the price line underneath, with a marker on the day shown.
 # Reduced motion (the visitor's setting): no playing, one still frame on the crash day.
+# a canvas the browser animates; Python only fills in the numbers and the colors. One dot per trader on a 25 x 20
+# grid, colored by what each is doing that day (the dashboard redesign, 29 Nov 2026); the price underneath, with
+# the true value dotted. Hover a dot to meet that trader; "Jump to the crash" goes to a few days before the fall.
+# Reduced motion (the visitor's setting): no playing, one still frame on the crash day.
 CROWD_HTML = """<div class="crowd" id="crowd-box">
-<canvas id="crowd-cv" width="640" height="400" role="img"
+<canvas id="crowd-cv" class="crowd-dots" role="img"
   aria-label="__N__ simulated traders, colored by what each is doing, day by day through the model's biggest crash"></canvas>
-<div class="crowd-key"><span><i style="background:__FUND__"></i>Value traders <b id="crowd-f"></b></span>
-<span><i style="background:__CHART__"></i>Optimists (buy) <b id="crowd-o"></b></span>
-<span><i style="border:2px solid __CHART__"></i>Pessimists (sell) <b id="crowd-p"></b></span>
-<span class="crowd-day">simulated day <b id="crowd-d"></b></span>
+<canvas id="crowd-px" class="crowd-line" aria-hidden="true"></canvas>
+<div class="crowd-key"><span title="They buy when a stock looks cheap and sell when it looks too expensive (economists: value traders)."><i style="background:__FUND__"></i>Careful buyers <b id="crowd-f"></b></span>
+<span title="Copycats buying because others are buying (economists: optimistic trend chasers)."><i style="background:__UP__"></i>Copycats buying <b id="crowd-o"></b></span>
+<span title="Copycats selling because others are selling (economists: pessimistic trend chasers)."><i style="background:__DOWN__"></i>Copycats selling <b id="crowd-p"></b></span>
+<span class="crowd-day">day <b id="crowd-d"></b></span>
 <button type="button" id="crowd-jump">&#9889; Jump to the crash</button>
-<button type="button" id="crowd-play">Pause</button></div></div>
+<button type="button" id="crowd-play">Pause</button></div>
+<div class="crowd-tip" id="crowd-tip"></div></div>
 <script>
 (function () {
   const D = __DATA__, C = __COLORS__, N = __N__;
-  const cv = document.getElementById("crowd-cv"); if (!cv) return;
-  const ctx = cv.getContext("2d"), W = cv.width, H = cv.height, days = D.counts.length;
+  const cv = document.getElementById("crowd-cv"), pc = document.getElementById("crowd-px"); if (!cv) return;
+  const box = document.getElementById("crowd-box"), tip = document.getElementById("crowd-tip");
+  const days = D.counts.length, COLS = 25, ROWS = 20;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const ZONES = [{x: 12, label: "VALUE TRADERS", col: C.fund, ring: false},
-                 {x: 222, label: "OPTIMISTS: BUY", col: C.chart, ring: false},
-                 {x: 432, label: "PESSIMISTS: SELL", col: C.chart, ring: true}];
-  const COLS = 20, GAP = 9.6, TOP = 46;
-  const dots = []; for (let i = 0; i < N; i++) dots.push({g: 0, x: 0, y: 0, tx: 0, ty: 0});
-  function regroup(target) {                      // move only as many traders as the counts changed by
-    const have = [0, 1, 2].map(g => dots.filter(d => d.g === g));
-    for (let g = 0; g < 3; g++) while (have[g].length > target[g]) {
-      const to = [0, 1, 2].find(h => have[h].length < target[h]);
-      const d = have[g].splice(have[g].length - 1, 1)[0]; d.g = to; have[to].push(d);
-    }
-    for (let g = 0; g < 3; g++) have[g].forEach((d, i) => {
-      d.tx = ZONES[g].x + 8 + (i % COLS) * GAP; d.ty = TOP + Math.floor(i / COLS) * GAP; });
-  }
+  // a fixed shuffled order, so traders change color one by one, not in blocks
+  const order = [...Array(N).keys()]; let s = 7;
+  for (let k = N - 1; k > 0; k--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+  const kind = new Array(N).fill(0);
   let day = still ? D.crash : 0, playing = !still, last = 0;
-  dots.forEach((d, i) => { const c0 = D.counts[day]; d.g = i < c0[0] ? 0 : i < c0[0] + c0[1] ? 1 : 2; });
-  regroup(D.counts[day]); dots.forEach(d => { d.x = d.tx; d.y = d.ty; });
   const lo = Math.min(...D.price), hi = Math.max(...D.price);
-  const sx = i => 14 + i / (days - 1) * (W - 28), sy = v => H - 14 - (v - lo) / ((hi - lo) || 1) * 64;
-  const btn = document.getElementById("crowd-play");
-  btn.textContent = playing ? "Pause" : "Play";
-  btn.onclick = () => { playing = !playing; btn.textContent = playing ? "Pause" : "Play"; };
-  const box = document.getElementById("crowd-box");
-  document.getElementById("crowd-jump").onclick = () => {    // a few days before the biggest fall, then flash
-    day = Math.max(0, D.crash - 12); regroup(D.counts[day]);
-    box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); };
-  function frame(t) {
-    if (!cv.isConnected) return;                  // the page was redrawn: this copy stops
-    if (playing && t - last > 90) { last = t; day = (day + 1) % days; regroup(D.counts[day]); }
-    ctx.fillStyle = C.card; ctx.fillRect(0, 0, W, H);
-    ctx.font = "600 12px 'JetBrains Mono', monospace";
-    ZONES.forEach(z => { ctx.fillStyle = z.col; ctx.fillText(z.label, z.x + 6, 28);
-      ctx.strokeStyle = C.grid; ctx.strokeRect(z.x, 36, 200, 250); });
-    const k = still ? 1 : 0.25;
-    dots.forEach(d => { d.x += (d.tx - d.x) * k; d.y += (d.ty - d.y) * k; const z = ZONES[d.g];
-      ctx.beginPath(); ctx.arc(d.x, d.y, 3.3, 0, 6.283);
-      if (z.ring) { ctx.strokeStyle = z.col; ctx.lineWidth = 1.4; ctx.stroke(); ctx.lineWidth = 1; }
-      else { ctx.fillStyle = z.col; ctx.fill(); } });
-    ctx.fillStyle = C.muted; ctx.fillText("PRICE", 14, H - 84);
-    ctx.strokeStyle = C.real; ctx.lineWidth = 1.8; ctx.beginPath();
-    D.price.forEach((v, i) => i ? ctx.lineTo(sx(i), sy(v)) : ctx.moveTo(sx(i), sy(v))); ctx.stroke();
-    ctx.lineWidth = 1; ctx.strokeStyle = C.accent; ctx.beginPath();
-    ctx.moveTo(sx(day), H - 80); ctx.lineTo(sx(day), H - 6); ctx.stroke();
-    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(sx(day), sy(D.price[day]), 4, 0, 6.283); ctx.fill();
+  function fit(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    c.width = r.width * d; c.height = r.height * d; const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return [x, r.width, r.height]; }
+  function draw() {
     const n = D.counts[day];
+    const [g, w, h] = fit(cv), cw = w / COLS, rh = h / ROWS;
+    for (let k = 0; k < N; k++) { const id = order[k]; kind[id] = k < n[0] ? 0 : k < n[0] + n[1] ? 1 : 2;
+      g.fillStyle = [C.fund, C.up, C.down][kind[id]]; g.beginPath();
+      g.arc((id % COLS) * cw + cw / 2, Math.floor(id / COLS) * rh + rh / 2, Math.min(cw, rh) * 0.3, 0, 6.283); g.fill(); }
+    const [p, pw, ph] = fit(pc), X = i => i / (days - 1) * pw, Y = v => ph - 4 - (v - lo) / ((hi - lo) || 1) * (ph - 8);
+    p.strokeStyle = C.real; p.lineWidth = 1.6; p.beginPath();
+    for (let i = 0; i <= day; i++) i ? p.lineTo(X(i), Y(D.price[i])) : p.moveTo(X(i), Y(D.price[i])); p.stroke();
+    p.fillStyle = C.accent; p.beginPath(); p.arc(X(day), Y(D.price[day]), 3.5, 0, 6.283); p.fill();
     document.getElementById("crowd-f").textContent = n[0];
     document.getElementById("crowd-o").textContent = n[1];
     document.getElementById("crowd-p").textContent = n[2];
     document.getElementById("crowd-d").textContent = (D.first + day).toLocaleString();
-    if (playing || !still) requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+  const btn = document.getElementById("crowd-play");
+  btn.textContent = playing ? "Pause" : "Play";
+  btn.onclick = () => { playing = !playing; btn.textContent = playing ? "Pause" : "Play"; };
+  document.getElementById("crowd-jump").onclick = () => {    // a few days before the biggest fall, then flash
+    day = Math.max(0, D.crash - 12); draw(); box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); };
+  cv.addEventListener("mousemove", e => { const r = cv.getBoundingClientRect();
+    const id = Math.floor((e.clientY - r.top) / r.height * ROWS) * COLS + Math.floor((e.clientX - r.left) / r.width * COLS);
+    if (id < 0 || id >= N) { tip.style.opacity = 0; return; }
+    tip.textContent = "Trader #" + (id + 1) + " · " + ["careful buyer: buys when the price looks cheap", "copycat, buying with the crowd", "copycat, selling with the crowd"][kind[id]];
+    tip.style.left = (e.clientX - box.getBoundingClientRect().left + 12) + "px"; tip.style.top = (e.clientY - box.getBoundingClientRect().top + 12) + "px"; tip.style.opacity = 1; });
+  cv.addEventListener("mouseleave", () => tip.style.opacity = 0);
+  window.addEventListener("resize", draw);
+  draw();
+  (function frame(t) {
+    if (!cv.isConnected) return;                  // the page was redrawn: this copy stops
+    if (playing && t - last > 90) { last = t; day = (day + 1) % days; draw(); }
+    requestAnimationFrame(frame);
+  })(0);
 })();
 </script>"""
 
@@ -103,28 +99,28 @@ CROWD_HTML = """<div class="crowd" id="crowd-box">
 def crowd_html(data):
     """The crowd picture's HTML and script, with the numbers and the site's colors filled in."""
     p = c.pal()
-    colors = dict(fund=p["MIXC"]["fundamentalists"], chart=p["MIXC"]["chartists"], card=p["CARD"],
+    colors = dict(fund=p["MIXC"]["fundamentalists"], up=p["UP"], down=p["DOWN"], card=p["CARD"],
                   grid=p["GRID"], muted=p["MUTED"], real=p["REAL"], accent=p["ACCENT"])
     return (CROWD_HTML.replace("__DATA__", json.dumps(data)).replace("__COLORS__", json.dumps(colors))
             .replace("__N__", str(CROWD_TRADERS)).replace("__FUND__", colors["fund"])
-            .replace("__CHART__", colors["chart"]))
+            .replace("__UP__", colors["up"]).replace("__DOWN__", colors["down"]))
 
 
 CROWD_CSS = """<style>
-.crowd {border: 1px solid __LINE__; background: __CARD__}
-.crowd canvas {display: block; width: 100%; height: auto}
-.crowd-key {display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px;
-  border-top: 1px solid __LINE__; font-size: .8rem}
-.crowd-key i {display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px;
-  vertical-align: -1px; box-sizing: border-box}
+.crowd {position: relative; border: 1px solid #1E1F24; border-radius: 14px; background: __CARD__; padding: 14px 14px 6px}
+.crowd-dots {display: block; width: 100%; aspect-ratio: 25 / 13}
+.crowd-line {display: block; width: 100%; height: 56px; margin-top: 8px}
+.crowd-key {display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 0; font-size: .8rem}
+.crowd-key i {display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: -1px}
 .crowd-day {margin-left: auto; color: __MUTED__}
-#crowd-play {min-height: 30px; padding: 0 12px; font-size: .8rem; background: transparent; color: inherit;
-  border: 1px solid __LINE__; border-radius: 2px; cursor: pointer}
+#crowd-play, #crowd-jump {min-height: 30px; padding: 0 12px; font-size: .8rem; background: transparent; color: inherit;
+  border: 1px solid #2C2E34; border-radius: 10px; cursor: pointer}
 #crowd-play:hover {border-color: __ACCENT__; color: __ACCENT__}
-#crowd-jump {min-height: 30px; padding: 0 12px; font-size: .8rem; background: transparent; color: #FF7A6B;
-  border: 1px solid #FF7A6B; border-radius: 2px; cursor: pointer}
+#crowd-jump {color: __DOWN__; border-color: __DOWN__}
+.crowd-tip {position: absolute; pointer-events: none; opacity: 0; transition: opacity .1s; background: #121216;
+  border: 1px solid #2C2E34; border-radius: 8px; padding: 4px 8px; font-size: .78rem; white-space: nowrap; z-index: 5}
 .crowd.flash {animation: flash .9s cubic-bezier(.2,.8,.2,1)}
-@keyframes flash {0% {box-shadow: inset 0 0 0 2px #FF7A6B, 0 0 30px rgba(255,122,107,.5)} 100% {box-shadow: none}}
+@keyframes flash {0% {box-shadow: inset 0 0 0 2px __DOWN__, 0 0 30px rgba(217,102,109,.45)} 100% {box-shadow: none}}
 </style>"""
 
 
@@ -135,13 +131,13 @@ def crowd(caption=True):
     if data is None:
         return
     p = c.pal()
-    st.html(CROWD_CSS.replace("__LINE__", p["LINE"]).replace("__CARD__", p["CARD"])
-            .replace("__MUTED__", p["MUTED"]).replace("__ACCENT__", p["ACCENT"]))
+    st.html(CROWD_CSS.replace("__CARD__", p["CARD"]).replace("__MUTED__", p["MUTED"])
+            .replace("__ACCENT__", p["ACCENT"]).replace("__DOWN__", p["DOWN"]))
     st.html(crowd_html(data), unsafe_allow_javascript=True)
     if not caption:
         return
     n, k = data["counts"], data["crash"]
-    st.caption(f"The model's {CROWD_TRADERS} traders, day by day, around its biggest one-day fall. Each dot is "
-               f"one trader. Trend chasers copy each other's mood, so pessimism spreads: on the day of the fall, "
-               f"optimists go from {n[k - 1][1]} to {n[k][1]} and pessimists from {n[k - 1][2]} to {n[k][2]}. "
-               f"Value traders, who buy below the true value, pull the price back up.")
+    st.caption(f"Each dot is one of the {CROWD_TRADERS} pretend traders, day by day around the biggest one-day fall. "
+               f"Copycats follow the crowd's mood, so selling spreads: on the day of the fall, copycats buying go from "
+               f"{n[k - 1][1]} to {n[k][1]} and copycats selling from {n[k - 1][2]} to {n[k][2]}. "
+               f"Careful buyers, who buy when the price looks cheap, pull it back up.")

@@ -1,19 +1,18 @@
-"""Test program (was "Workspace"): one market next to the model (redesign of Nov 2026, docs/redesign/).
+"""Test program (was "Workspace"): one market next to the model (dashboard redesign of 29 Nov 2026,
+docs/redesign/dashboard.html, section "test"). The site's navigation is the sidebar's icon rail, so every
+setting is on the page itself, top to bottom:
 
-top           the three tasks (a slim card with a progress bar), then the market's quote bar: name, last
-              price, day change and where the prices come from
-left column   four chart tabs (a fragment: changing a tab, a switch or the range reruns only the chart):
-              Price (range buttons, drawdown), Watch a crash (trader-mix and zoom pickers), How rare big
-              days are (Tail / Histogram), Bursts of wild days (Bursts / Memory); a "Try this" line and a
-              one-line insight under each
-right column  the model: presets (Wilder / Best fit / Calmer / No herding), the herding-strength slider,
-              what ran, and the scorecard. Runs are automatic (Run model appears only when Run
-              automatically is off, in Settings). On a phone the columns stack, so the model comes after
-              the chart
+title row     "Test program" and the presets (Wilder / Best fit / Calmer / No herding)
+tasks         "Three things to try": three checkboxes side by side, ticked as the visitor does them
+quote card    the market's name, last price and day change; on the right the market picker and Live prices
+main row      left: the herding-strength strip (web/herd_slider) and four chart tabs (a fragment: changing
+              a tab or the range reruns only the chart), a "Try this" line and a one-line insight;
+              right: "Model vs <market>" (what ran, Run model when Run automatically is off, the
+              scorecard, what each preset gives). On a phone the columns stack
+settings card "Play with the settings": the other model dials (a2, v1, days, seed), Run automatically,
+              the price chart's switches, the share link and Reset everything
 below         four tabs: Model and the market, Big days (with the reader), History log, Every history on
               one chart
-sidebar       Settings: other markets, live prices, chart switches, more model settings (a2, v1, days,
-              seed), run options, the share link and Reset everything
 """
 import hashlib
 import time
@@ -29,6 +28,7 @@ from plotly.subplots import make_subplots
 from herding import explore as ex
 from herding.market_data import ROOT
 from web import common as c
+from web.herd_slider import herd_slider
 
 # the four chart tabs; their keys are the old view names, so links and tests that set "view" still work
 VIEWS = ["Price", "Model market", "Tail", "Bursts"]
@@ -268,7 +268,7 @@ GROUPS = {"Indexes": "A whole market in one number: the S&P 500 is 500 large US 
 
 
 def _picker():
-    """The market picker (in Settings): a tab per kind of market, a button per market, and a box
+    """The market picker (on the quote card): a tab per kind of market, a button per market, and a box
     for any ticker."""
     ss = st.session_state
     _, name = ss.asset
@@ -326,22 +326,17 @@ def _reset_all():
         ss.pop(k, None)
 
 
-def _settings_head():
-    """The top of the sidebar (Settings): the market and where its prices come from. Drawn before the
+def _market_controls():
+    """The right of the quote card: the market picker and the Live prices switch. Drawn before the
     prices are loaded, since Live prices decides which prices those are. Returns Live prices' value."""
-    with st.sidebar:
-        st.markdown("<div class='set-title'>⚙ Settings</div>", unsafe_allow_html=True)
-        st.caption("Every option of the Test program that is not on the page itself.")
-        st.markdown("### 📈 Market")
-        st.caption("Which real market the model is compared with.")
-        _picker()
-        return st.toggle("Live prices", value=False, key="live",
-                         help="Live prices, with 1-day and 7-day charts. On: today's prices from Yahoo "
-                              "Finance. Off: the saved files, which end 30 October 2026.")
+    _picker()
+    return st.toggle("Live prices", value=False, key="live",
+                     help="Live prices, with 1-day and 7-day charts. On: today's prices from Yahoo "
+                          "Finance. Off: the saved files, which end 30 October 2026.")
 
 
 def _share_link(name):
-    """The address of this exact view (market and model settings), for the Share box in Settings.
+    """The address of this exact view (market and model settings), for the share box in Play with the settings.
     Only saved markets go in a link: a link never makes the server fetch a ticker."""
     ss = st.session_state
     want = ex.write_link(name, ss.run, "S&P 500", c.default_run()) if ss.asset == ("saved", name) else {}
@@ -352,45 +347,63 @@ def _share_link(name):
     return base + ("?" + urlencode(want) if want else "")
 
 
-def _settings_rest(name):
-    """The rest of Settings: chart switches, more model settings, run options, the share link and
-    Reset everything. Drawn before the chart, whose fragment reads the switches' values."""
+def _new_seed():
+    """The New button next to the seed: a different random history (the run follows, as for the box)."""
+    seed = st.session_state.get("in_seed", 0)
+    while seed == st.session_state.get("in_seed", 0):
+        seed = int(np.random.default_rng().integers(0, 10_001))
+    st.session_state.in_seed = seed
+
+
+def _settings_card(name):
+    """"Play with the settings" (under the chart): the other model dials, Run automatically, the price
+    chart's switches, the share link and Reset everything. Every key is the one these widgets had in
+    the old Settings sidebar, so links, tests and the run logic did not change."""
     sp_days = c.default_run()["days"]
-    with st.sidebar:
-        st.markdown("### 🖼 Chart")
-        st.caption("What the price chart marks.")
-        st.toggle("Mark big days (beyond 4 sd)", value=True, help=c.HELP["big"] + " (Daily ranges only.)",
-                  key="t_big")
-        st.toggle("Show the fall from the last peak (drawdown)", value=True, help=c.HELP["dd"], key="t_dd")
-        # fixed key and default: a default that changed with the range made Streamlit rebuild
-        # the switch (and the chart after it) on every new range
-        st.toggle("Log price scale (equal heights = equal % changes)", value=True, key="t_log")
-        st.markdown("### 🧪 More model settings")
-        st.caption("The other two dials, the history's length and which random history.")
-        st.slider("Reaction to price trends (a2)", 0.0, 1.0, key="in_a2", step=0.01, format="%.2f",
-                  help="How strongly trend chasers react to recent price moves.")
-        st.slider("How often trend chasers change mood (v1)", 0.5, 5.0, key="in_v1", step=0.01, format="%.2f",
-                  help="How often trend chasers reconsider their mood.")
-        # full width with a short label: "19,329 (as long as the S&P 500 record)" was cut off
-        st.selectbox("Simulated trading days", [5000, 10000, sp_days], key="in_days",
-                     format_func=lambda d: f"{d:,}" + (" (S&P 500 length)" if d == sp_days else ""),
-                     help=f"How many trading days to simulate. {sp_days:,} is as long as the S&P 500's "
-                          f"record since 1950.")
-        st.number_input("Seed (picks the simulated history)", 0, 10_000, key="in_seed",
-                        help="The number that picks one simulated history.")
-        st.toggle("Run automatically", key="auto_run",
-                  help="On: the model runs as soon as you let go of a slider (about half a second, instantly "
-                       "for settings you ran before). Off: change several settings, then press Run model "
-                       "(it then appears under the herding slider).")
-        st.markdown("### 🔗 Share or start over")
-        link = _share_link(name)
-        st.markdown("<p class='muted' style='margin:0 0 .2rem'>Copy a link to this exact view "
-                    "(the copy button is at the right of the box):</p>", unsafe_allow_html=True)
-        st.code(link or "(this page's address)", language=None, wrap_lines=True)
-        if st.session_state.asset == ("live", name):
-            st.caption("A typed stock symbol is not put in links, so this link opens the page at its start.")
-        st.button("Reset everything", on_click=_reset_all, icon=":material/restart_alt:",
-                  help="Back to the S&P 500 and the fitted settings. Your history log stays.")
+    with st.container(key="settings_card", border=True):
+        st.markdown("<div class='card-head'><h3>Play with the settings</h3>"
+                    "<span class='muted'>the other dials of the model</span></div>", unsafe_allow_html=True)
+        k1, k2, k3, k4 = st.columns(4, gap="medium")
+        with k1:
+            st.slider("Reaction to price trends (a2)", 0.0, 1.0, key="in_a2", step=0.01, format="%.2f",
+                      help="How strongly trend chasers react to recent price moves.")
+        with k2:
+            st.slider("How often trend chasers change mood (v1)", 0.5, 5.0, key="in_v1", step=0.01,
+                      format="%.2f", help="How often trend chasers reconsider their mood.")
+        with k3:
+            st.selectbox("Simulated trading days", [5000, 10000, sp_days], key="in_days",
+                         format_func=lambda d: f"{d:,}" + (" (S&P 500 length)" if d == sp_days else ""),
+                         help=f"How many trading days to simulate. {sp_days:,} is as long as the S&P 500's "
+                              f"record since 1950.")
+        with k4:
+            s1, s2 = st.columns([1.6, 1], vertical_alignment="bottom", gap="small")
+            with s1:
+                st.number_input("Seed (picks the simulated history)", 0, 10_000, key="in_seed",
+                                help="The number that picks one simulated history. Same seed, same history.")
+            with s2:
+                st.button("New", key="new_seed", on_click=_new_seed, icon=":material/casino:",
+                          width="stretch", help="A different random seed: a new simulated history.")
+        t1, t2 = st.columns([1, 1.35], gap="large")
+        with t1:
+            st.toggle("Run automatically", key="auto_run",
+                      help="On: the model runs as soon as you let go of a slider (about half a second, instantly "
+                           "for settings you ran before). Off: change several settings, then press Run model "
+                           "(it then appears in the Model card).")
+            st.toggle("Mark big days (beyond 4 sd)", value=True, help=c.HELP["big"] + " (Daily ranges only.)",
+                      key="t_big")
+            st.toggle("Show the fall from the last peak (drawdown)", value=True, help=c.HELP["dd"], key="t_dd")
+            # fixed key and default: a default that changed with the range made Streamlit rebuild
+            # the switch (and the chart after it) on every new range
+            st.toggle("Log price scale (equal heights = equal % changes)", value=True, key="t_log")
+        with t2:
+            link = _share_link(name)
+            st.markdown("<p class='muted' style='margin:0 0 .2rem'>Copy a link to this exact view "
+                        "(the copy button is at the right of the box):</p>", unsafe_allow_html=True)
+            st.code(link or "(this page's address)", language=None, wrap_lines=True)
+            if st.session_state.asset == ("live", name):
+                st.caption("A typed stock symbol is not put in links, so this link opens the page at its start.")
+            st.button("Reset everything", on_click=_reset_all, icon=":material/restart_alt:",
+                      help="Back to the S&P 500 and the fitted settings. Your history log stays.")
 
 
 def _load(live):
@@ -803,7 +816,7 @@ def _chart_panel(name, symbol, close, r, mixes, source, live=False, fetch=None):
     view = _chart_tabs()
     frame = c.pick_one("Range", ex.FRAMES, "All", "frame", label_visibility="collapsed",
                        disabled=view not in ("Price", "Bursts"),
-                       help="1D and 7D need Live prices (in Settings), or a typed stock symbol.")
+                       help="1D and 7D need Live prices (the switch next to the price), or a typed stock symbol.")
     items = _key_items(view, a1, gone=[m for m in ex.MIXES if mixes[m][0] is None])
     if items:
         c.color_key(*items)
@@ -847,7 +860,7 @@ def _chart_panel(name, symbol, close, r, mixes, source, live=False, fetch=None):
                      ("Volatility (per year)", "–" if np.isnan(vol) else f"{vol:.1%}", None, c.HELP["vol"]),
                      ("Max drawdown", f"{st_['drawdown']:.1%}", None, c.HELP["dd"])])
         if view == "Price":
-            # the switches are in Settings (the sidebar): read here, so a switch reruns this chart
+            # the switches are in Play with the settings, under the chart: read here (a switch reruns the page)
             show_big, show_dd = ss.get("t_big", True), ss.get("t_dd", True)
             log = ss.get("t_log", True)
             c.show(_price_fig(PAGE_VERSION, name, cl, r, daily_range, show_big, show_dd, log, intraday,
@@ -892,7 +905,7 @@ chart_panel = st.fragment(_chart_panel)
 chart_panel_live = st.fragment(run_every=c.LIVE_REFRESH)(_chart_panel)
 
 
-SOURCE_TEXT = {"live": "live from Yahoo", "saved": "saved data",
+SOURCE_TEXT = {"live": "Live · Yahoo Finance", "saved": "saved data",
                "fred": "saved data + daily closes from FRED (Yahoo is not answering)"}
 
 
@@ -903,12 +916,11 @@ def _quote_html(name, close, source, spot, quote=None):
     chg, _ = c.arrow(change)
     when = (f"quote at {datetime.fromtimestamp(quote['at']):%H:%M:%S}" if quote else
             f"last close {close.index[-1]:%d %b %Y}")
-    live_hint = " · Live prices: in ⚙ Settings" if source == "saved" and not quote else ""
     return (f"<div class='quote'><h1 style='margin:0'>{ex.display_name(name)}</h1>"
             f"<span class='price'>{ex.price_text(price)}</span><span class='chg'>{chg} "
             f"<span class='muted'>on the day</span></span>"
             f"<span class='src'>{ex.asset_kind(name)} · "
-            f"{SOURCE_TEXT.get(source, 'saved data')}{spot} · {when}{live_hint}</span></div>")
+            f"{SOURCE_TEXT.get(source, 'saved data')}{spot} · {when}</span></div>")
 
 
 @st.fragment(run_every=c.QUOTE_REFRESH)
@@ -1092,10 +1104,14 @@ SCORE_HELP = {"Fat tails": "tail exponent (lower = more big days; the S&P 500 is
 
 
 def _scorecard(name, s, sums, a1):
-    """How close the shown model history is to the market, in three plain checks (explore.scorecard)."""
+    """How close the shown model history is to the market, in three plain checks (explore.scorecard):
+    the card's title with how many match, then one row per check."""
     mix = "herding" if a1 != 0 else "chartists"
     rows = ex.scorecard(s, sums[mix])
-    st.markdown(f"**How close is the model to {ex.display_name(name)}?**")
+    ok = sum(row["verdict"] == "match" for row in rows)
+    tag = f"<span class='tag{' up' if rows and ok == len(rows) else ''}'>{ok} / {len(rows)} match</span>" if rows else ""
+    st.markdown(f"<div class='card-head'><h3 id='model'>Model vs {ex.display_name(name)}</h3>{tag}</div>",
+                unsafe_allow_html=True)
     if not rows:
         st.caption(f"{c.MIX[mix][0]} ran away in this simulated history, so there is nothing to score. Try another seed "
                    "or a different herding strength.")
@@ -1104,30 +1120,33 @@ def _scorecard(name, s, sums, a1):
     for row in rows:
         mark, col, word = SCORE_MARK[row["verdict"]]
         f = SCORE_FMT[row["what"]]
-        html.append(f"<div title='{SCORE_HELP[row['what']]}' style='display:flex;gap:.5rem;align-items:baseline;"
-                    f"padding:.15rem 0'><b style='color:{getattr(c, col)};width:1rem'>{mark}</b>"
-                    f"<span style='flex:1'>{row['what']} <span class='muted'>({word})</span></span>"
-                    f"<span class='muted'>{f.format(row['model'])} vs {f.format(row['market'])}</span></div>")
-    st.markdown("".join(html), unsafe_allow_html=True)
+        html.append(f"<li title='{SCORE_HELP[row['what']]}'><b style='color:{getattr(c, col)};width:1rem'>{mark}</b>"
+                    f"<span class='kv-what'>{row['what']} <span class='muted'>({word})</span></span>"
+                    f"<span class='kv-num'><span class='num' data-k='score-{row['what']}'>{f.format(row['model'])}</span> "
+                    f"<span class='muted'>vs {f.format(row['market'])}</span></span></li>")   # data-k: the number ticks when it changes
+    st.markdown("<ul class='kv'>" + "".join(html) + "</ul>", unsafe_allow_html=True)
     st.caption("Model and market; hover a row for what the number is. ✓ is as close as luck allows.")
 
 
-def _model_panel(name, s, sums, a1):
-    """The model: presets, the herding-strength slider, what ran (Run model only when Run
-    automatically is off) and the scorecard. The other settings are in Settings."""
-    ss = st.session_state
-    with st.container(key="model_panel", border=True):
-        st.subheader("The model", anchor="model")     # the phone-only "Jump to the model" link lands here
-        # not a form: a form keeps slider moves to itself until it is sent, so the page couldn't say
-        # "Settings changed" while they differ from the run shown
+def _presets_row():
+    """The presets, next to the page's title (the mock-up's title row)."""
+    # not a form: a form keeps slider moves to itself until it is sent, so the page couldn't say
+    # "Settings changed" while they differ from the run shown
+    with st.container(key="presets_row"):
         st.segmented_control("Presets", list(PRESETS), key="preset", on_change=_preset,
-                             label_visibility="collapsed", width="stretch",
+                             label_visibility="collapsed",
                              help="A preset fills in the controls and runs the model. With too little herding "
                                   "the price runs away. More herding calms it. The S&P 500's fat tails appear "
                                   "only near the edge between the two.")
-        st.markdown("<div class='preset-notes'>" + "".join(
-            f"<div><b>{n}</b> {_preset_note(n)}</div>" for n in PRESETS) + "</div>", unsafe_allow_html=True)
-        if not ss.auto_run:         # with Run automatically on (Settings), a button would only repeat a run
+
+
+def _model_panel(name, s, sums, a1):
+    """The right of the main row: the scorecard, what ran (Run model only when Run automatically is
+    off) and what each preset gives. The other settings are in Play with the settings, under the chart."""
+    ss = st.session_state
+    with st.container(key="model_panel", border=True):
+        _scorecard(name, s, sums, a1)
+        if not ss.auto_run:         # with Run automatically on, a button would only repeat a run
             if st.button("Run model", type="primary", width="stretch"):
                 _run(_control_values())
                 st.rerun()
@@ -1140,9 +1159,11 @@ def _model_panel(name, s, sums, a1):
                 st.success(line)
             else:
                 st.caption("The model reruns as you drag. The charts switch to the new simulated history.")
-        _scorecard(name, s, sums, a1)
-        st.caption("Reaction to price trends, mood changes, length, seed, other markets and the share link "
-                   "are in ⚙ Settings (the sidebar; the » button at the top left when it is closed).")
+    with st.container(key="preset_card", border=True):
+        st.markdown("<div class='card-head'><h3>The presets</h3><span class='muted'>what each one gives "
+                    "(saved histories)</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='preset-notes'>" + "".join(
+            f"<div><b>{n}</b> {_preset_note(n)}</div>" for n in PRESETS) + "</div>", unsafe_allow_html=True)
 
 
 def a1_zone(a1, fit):
@@ -1156,23 +1177,30 @@ def a1_zone(a1, fit):
     return "WILDER" if a1 < fit else "CALMER"
 
 
+def _from_strip():
+    """The visitor let go of the herding strip: copy its value into the page's own herding slider (in_a1)
+    before the page reruns, so the model runs exactly as for that slider."""
+    v = st.session_state.get("herd_strip")
+    if v is not None:
+        st.session_state.in_a1 = float(min(max(v, 0.0), 2.0))
+
+
 def _herding_strip():
     """The herding slider, wide and above the chart (redesign: the one control everyone should touch).
-    Its zones are drawn on the track; the marks under it show where the price runs away, the S&P 500 fit
-    and the calm side."""
+    Drawn by web/herd_slider (zones on the track, marks for the presets, a value bubble while dragging);
+    the page's own slider in_a1 stays underneath, hidden, and is what runs the model."""
     ss = st.session_state
+    p = c.pal()
     fit = float(c.fitted()[0]["a1"])
-    zone = a1_zone(float(ss.in_a1), fit)
-    with st.container(key="herd_strip"):
-        st.markdown(f"<div class='hs-head'><span class='hs-l'>HERDING STRENGTH</span>"
-                    f"<span class='hs-v'>{float(ss.in_a1):.2f}</span><span class='hs-z hs-{zone.split()[0].lower()}'>{zone}</span>"
-                    f"<span class='hs-hint'>drag, or click and use ← →</span></div>", unsafe_allow_html=True)
+    marks = [(0.0, "0 none"), (PRESETS["Wilder"], f"{PRESETS['Wilder']:.2f} wilder"), (fit, f"★ {fit:.2f} fit"),
+             (PRESETS["Calmer"], f"{PRESETS['Calmer']:.2f} calmer")]
+    with st.container(key="herd_strip_box"):
+        herd_slider(ss.in_a1, fit, EDGE_A1, marks,
+                    dict(accent=p["BLUE"], chaser=p["MIXC"]["chartists"], value=p["MIXC"]["fundamentalists"],
+                         text=p["REAL"], muted=p["MUTED"], line=p["LINE"]),
+                    key="herd_strip", on_change=_from_strip)
         st.slider("Herding strength (a1)", 0.0, 2.0, key="in_a1", step=0.01, format="%.2f",
                   label_visibility="collapsed", help="How strongly trend chasers copy the crowd's mood.")
-        marks = [(EDGE_A1 / 2, "runs away"), (fit, f"★ fit {fit:.2f}"), ((fit + 2.0) / 2, "calmer")]
-        st.markdown("<div class='a1-scale'>" + "".join(
-            f"<span style='left:{m / 2 * 100:.1f}%'>{t}</span>" for m, t in marks) + "</div>",
-            unsafe_allow_html=True)
 
 
 def _dial_panel(name, s, sums, a1):
@@ -1209,7 +1237,7 @@ def _tasks(box, done, spx_tail):
         "**Watch a crash.** Open the **Watch a crash** chart and press **Biggest crash**.",
         f"**Find the edge.** Slide **Herding strength** down to {EDGE_A1} or less. Does the market get "
         "wilder, or run away? (Copying less makes it less stable, not calmer.)",
-        f"**Challenge.** In **⚙ Settings**, change the **seed** to draw a new simulated history. "
+        f"**Challenge.** In **Play with the settings**, change the **seed** to draw a new simulated history. "
         f"Then move **Herding strength** until the model's tail exponent is within {CHALLENGE_GAP} of the S&P 500's "
         f"{spx_tail:.2f}. Is the fitted value still the answer?",
     ]
@@ -1225,8 +1253,9 @@ def _tasks(box, done, spx_tail):
         with st.expander(f"Three things to try · {n} of 3 done", expanded=n < 3, icon=":material/checklist:"):
             if n:                      # an empty bar only left a gap; the count above says 0 of 3
                 st.progress(n / 3)
-            for i, text in enumerate(items):
-                st.checkbox(text, key=f"task_{i}")
+            for col, (i, text) in zip(st.columns(len(items), gap="medium"), enumerate(items)):
+                with col:
+                    st.checkbox(text, key=f"task_{i}")
             if n == 3:
                 st.success(f"All three done. The Checks page has the same questions answered over "
                            f"{len(c.numbers()['recipe']['seeds'])} simulated histories.")
@@ -1238,80 +1267,90 @@ LOW_TABS = ["Model and {name}", "Big days", "History log", "Every history on one
 
 
 def _style():
-    """This page's own look, in the site's colors (web/common.py): slim task card, quote bar, chart
-    tabs drawn as a segmented bar, the model panel and the one-line insight."""
+    """This page's own look, in the site's colors (web/common.py), after the mock-up's Test program
+    (docs/redesign/dashboard.html): graphite cards with a small heading row, the tasks side by side,
+    the quote card, the chart tabs as a segmented bar, the scorecard as a list, the settings card."""
     p = c.pal()
     a, line, panel, muted, text2, real = p["ACCENT"], p["LINE"], p["PANEL"], p["MUTED"], p["TEXT2"], p["REAL"]
+    cards = ", ".join(f".st-key-{k}" for k in ("quote_card", "chart_card", "model_panel", "preset_card",
+                                                 "settings_card"))
     st.html(f"""<style>
     .lab-eyebrow {{font-family: {c.MONO}; font-size: .78rem; font-weight: 700; letter-spacing: .1em;
         color: {a}; margin: 0}}
-    .lab-title {{font-family: {c.MONO}; font-size: 1.15rem; font-weight: 600; color: {real}; margin: 0 0 .5rem}}
-    .st-key-tasks [data-testid="stExpander"] details {{border: 1px solid {line}; border-radius: 2px; background: {panel}}}
-    .st-key-tasks [data-testid="stExpander"] summary p {{font-family: {c.MONO}; font-size: .86rem; font-weight: 700}}
+    .lab-title {{font-size: 1.45rem; font-weight: 600; color: {real}; margin: 0; letter-spacing: -.01em}}
+    /* the cards: graphite panels with round corners, as on the mock-up */
+    {cards} {{background: {panel}; border-color: #1E1F24 !important; border-radius: 14px !important}}
+    .card-head {{display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 .3rem}}
+    /* a card's title is white, in sentence case (the mock-up's .ch h3), not the site's orange label style */
+    .card-head h3 {{font-family: Inter, sans-serif !important; font-size: .95rem !important; font-weight: 600 !important;
+        margin: 0 !important; padding: 0 !important; color: {real} !important; text-transform: none !important;
+        letter-spacing: 0 !important}}
+    .card-head h3::after {{display: none}}
+    .card-head .muted {{font-size: .78rem}}
+    .card-head .tag {{margin-left: auto}}
+    .tag {{display: inline-block; font-size: .74rem; padding: 1px 7px; border-radius: 6px; background: #121216;
+        border: 1px solid {line}; color: {real}; white-space: nowrap; font-family: {c.MONO}}}
+    .tag.up {{color: {p['UP']}; border-color: {p['UP']}55}}
+    /* the presets beside the title: a pill-shaped segmented bar */
+    .st-key-presets_row [data-testid="stButtonGroup"] > div {{justify-content: flex-end}}
+    /* three things to try: one card, the three tasks side by side */
+    .st-key-tasks [data-testid="stExpander"] details {{border: 1px solid #1E1F24; border-radius: 14px; background: {panel}}}
+    .st-key-tasks [data-testid="stExpander"] summary p {{font-weight: 600; font-size: .95rem}}
     .st-key-tasks [data-testid="stProgress"] > div > div {{height: 3px}}
-    .quote {{display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 2px 0 8px;
-        border-bottom: 1px solid {line}; margin-bottom: 6px}}
-    .quote h1 {{font-size: 1.25rem !important; margin: 0 !important; color: {real}}}
+    .st-key-tasks [data-testid="stCheckbox"] [data-testid="stMarkdownContainer"],
+    .st-key-tasks [data-testid="stCheckbox"] [data-testid="stMarkdownContainer"] * {{white-space: normal !important;
+        overflow: visible !important; text-overflow: clip !important}}
+    .st-key-tasks [data-testid="stCheckbox"] p {{font-family: Inter, sans-serif !important; font-size: .84rem;
+        line-height: 1.45; color: {text2}}}
+    .st-key-tasks [data-testid="stCheckbox"] strong {{font-family: Inter, sans-serif !important; color: {real}}}
+    /* the market picker on the quote card: quieter than on its own */
+    .st-key-quote_card .st-key-picker p.muted {{font-size: .78rem; line-height: 1.4}}
+    /* the quote card */
+    .quote {{display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 2px 0}}
+    .quote h1 {{font-size: 1.05rem !important; font-weight: 600 !important; margin: 0 !important; padding: 0 !important;
+        color: {real}; font-family: inherit !important}}
     .quote h1::after {{display: none}}
-    .quote .price {{font-size: 1.9rem; color: {real}; line-height: 1.1}}
-    .quote .chg {{font-family: {c.MONO}; font-size: .95rem}}
-    .quote .src {{flex-basis: 100%; font-family: {c.MONO}; font-size: .76rem; color: {muted}; letter-spacing: .02em}}
-    .st-key-chart_tabs [data-testid="stButtonGroup"] button {{border-radius: 0 !important; min-height: 40px}}
-    .st-key-chart_tabs [data-testid="stButtonGroup"] button p {{font-family: {c.MONO}; font-size: .82rem;
-        font-weight: 600; letter-spacing: .02em}}
+    .quote .price {{font-family: {c.MONO}; font-size: 1.6rem; font-weight: 600; color: {real}; line-height: 1.1}}
+    .quote .chg {{font-family: {c.MONO}; font-size: .9rem}}
+    .quote .src {{flex-basis: 100%; font-size: .78rem; color: {muted}}}
+    .st-key-quote_card [data-testid="stTextInput"] input {{font-family: {c.MONO}}}
+    /* the chart card: tabs as a segmented bar */
+    .st-key-chart_tabs [data-testid="stButtonGroup"] button {{min-height: 34px}}
+    .st-key-chart_tabs [data-testid="stButtonGroup"] button p {{font-size: .82rem; font-weight: 600}}
     .st-key-chart_tabs [data-testid="stButtonGroup"] div {{flex-wrap: wrap !important}}
-    .st-key-chart_sub [data-testid="stButtonGroup"] button {{min-height: 32px; border-radius: 0 !important}}
-    .st-key-chart_sub [data-testid="stButtonGroup"] button p {{font-family: {c.MONO}; font-size: .76rem}}
-    .st-key-model_panel {{background: {panel}; border-radius: 2px !important; border-color: {line} !important}}
-    .st-key-model_panel [data-testid="stButtonGroup"] button p {{font-family: {c.MONO}; font-size: .78rem;
-        font-weight: 600}}
-    .preset-notes {{font-size: .74rem; color: {muted}; line-height: 1.4; margin: -.2rem 0 .5rem}}
-    .preset-notes b {{color: {text2}; font-family: {c.MONO}; font-weight: 600; margin-right: 4px}}
-    /* the herding strip: a wide slider above the chart, easy to grab (redesign, 28 Nov). The track is
-       colored by what happens there: trend-chaser orange where the price runs away, amber near the fit,
-       value-trader blue on the calm side (never green or red: those mean gains and losses) */
-    .st-key-herd_strip {{border: 1px solid {line}; background: {panel}; padding: 10px 16px 4px; border-radius: 6px;
-        margin-bottom: 10px}}
-    .hs-head {{display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap}}
-    .hs-l {{font-family: {c.MONO}; font-size: .78rem; font-weight: 700; letter-spacing: .1em; color: {a}}}
-    .hs-v {{font-family: {c.MONO}; font-size: 1.5rem; font-weight: 700; color: {real}}}
-    .hs-z {{font-family: {c.MONO}; font-size: .78rem; font-weight: 700; letter-spacing: .08em; padding: 1px 8px;
-        border-radius: 4px; background: rgba(255,160,40,.14); color: {a}}}
-    .hs-z.hs-runs {{background: rgba(230,106,31,.16); color: {p['MIXC']['chartists']}}}
-    .hs-z.hs-calmer {{background: rgba(61,155,224,.16); color: {p['MIXC']['fundamentalists']}}}
-    .hs-hint {{margin-left: auto; font-size: .78rem; color: {muted}}}
-    .st-key-in_a1 [role="group"] > div {{height: 34px}}
-    .st-key-in_a1 [role="group"] > div > div:first-child {{height: 10px !important; border-radius: 5px;
-        background: linear-gradient(90deg, {p['MIXC']['chartists']} 0%, {p['MIXC']['chartists']} 38%, {a} 48%, {a} 58%, {p['MIXC']['fundamentalists']} 72%, {p['MIXC']['fundamentalists']} 100%) !important;
-        opacity: .85}}
-    .st-key-in_a1 [role="group"] > div > div[style*="translate"] {{width: 26px !important; height: 26px !important;
-        border-radius: 50% !important; background: #fff !important; border: 3px solid {a} !important;
-        box-shadow: 0 2px 10px rgba(0,0,0,.6); cursor: grab; transition: box-shadow .14s, transform .14s}}
-    .st-key-in_a1 [role="group"] > div > div[style*="translate"]:hover {{box-shadow: 0 0 0 9px rgba(255,160,40,.16), 0 2px 10px rgba(0,0,0,.6)}}
-    .st-key-in_a1 [role="group"] > div > div[style*="translate"]:active {{cursor: grabbing;
-        box-shadow: 0 0 0 13px rgba(255,160,40,.22), 0 2px 10px rgba(0,0,0,.6)}}
-    .st-key-in_a1 [data-testid="stSliderThumbValue"] p {{font-family: {c.MONO}; font-weight: 700; color: #000 !important;
-        background: {a}; padding: 1px 7px; border-radius: 4px}}
-    .st-key-in_a1 [data-testid="stSliderThumbValue"] {{opacity: 0; transition: opacity .14s}}
-    .st-key-in_a1 [role="group"] > div > div[style*="translate"]:is(:hover, :active, :focus-within) [data-testid="stSliderThumbValue"] {{opacity: 1}}
-    .st-key-in_a1 [data-testid="stSliderTickBar"] {{display: none}}
-    .a1-scale {{position: relative; height: 1.4rem; font-family: {c.MONO}; font-size: .78rem; color: {muted};
-        margin: -.2rem 0 .3rem}}
-    .a1-scale span {{position: absolute; transform: translateX(-50%); white-space: nowrap}}
+    .st-key-chart_sub [data-testid="stButtonGroup"] button {{min-height: 30px}}
+    .st-key-chart_sub [data-testid="stButtonGroup"] button p {{font-size: .76rem}}
+    /* the herding strip (web/herd_slider) draws itself; the page's own slider in_a1 runs the model, hidden */
+    .st-key-in_a1 {{display: none}}
+    .st-key-herd_strip_box iframe {{display: block}}
+    /* the scorecard as a list of rows */
+    .kv {{list-style: none; margin: 0; padding: 0}}
+    .kv li {{display: flex; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid #1E1F24;
+        font-size: .84rem}}
+    .kv li:last-child {{border: 0}}
+    .kv .kv-what {{flex: 1; color: {text2}}}
+    .kv .kv-num {{font-family: {c.MONO}; color: {real}; white-space: nowrap}}
+    .preset-notes {{font-size: .78rem; color: {muted}; line-height: 1.45}}
+    .preset-notes div {{padding: 3px 0}}
+    .preset-notes b {{color: {text2}; font-weight: 600; margin-right: 4px}}
+    /* play with the settings */
+    .st-key-settings_card [data-testid="stWidgetLabel"] p {{font-size: .8rem; color: {muted}}}
+    .st-key-settings_card [data-testid="stCheckbox"] [data-testid="stMarkdownContainer"],
+    .st-key-settings_card [data-testid="stCheckbox"] [data-testid="stMarkdownContainer"] * {{white-space: normal !important;
+        overflow: visible !important; text-overflow: clip !important}}
+    .st-key-settings_card [data-testid="stCode"] pre {{font-size: .74rem}}
     /* the history log's cards */
-    [class*="st-key-runcard_"] {{border-radius: 6px !important; transition: transform .14s, border-color .14s}}
-    [class*="st-key-runcard_"]:hover {{transform: translateY(-2px); border-color: {a} !important}}
+    [class*="st-key-runcard_"] {{border-radius: 10px !important; transition: transform .14s, border-color .14s}}
+    [class*="st-key-runcard_"]:hover {{transform: translateY(-2px); border-color: {p['BLUE']} !important}}
     .rc-top {{display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-family: {c.MONO};
         font-size: .78rem; color: {muted}}}
     .rc-best {{background: {a}; color: #000; font-weight: 700; padding: 0 5px; border-radius: 3px}}
     .rc-a1 {{font-family: {c.MONO}; font-size: 1.4rem; font-weight: 700; color: {p['MIXC']['herding']}}}
     .rc-row {{display: flex; justify-content: space-between; font-size: .82rem; color: {text2}}}
     .rc-row b {{font-family: {c.MONO}; color: {real}; font-weight: 500}}
-    .st-key-insight p {{color: {text2}; font-size: .92rem; border-top: 1px dashed {line}; padding-top: .45rem}}
+    .st-key-insight p {{color: {text2}; font-size: .9rem; border-top: 1px dashed {line}; padding-top: .45rem}}
     .st-key-insight p::before {{content: "IN ONE LINE ▸  "; font-family: {c.MONO}; font-size: .74rem;
         font-weight: 700; letter-spacing: .05em; color: {muted}}}
-    .set-title {{font-family: {c.MONO}; font-weight: 700; color: {real}; letter-spacing: .06em}}
-    [data-testid="stSidebar"] h3 {{font-size: .78rem !important; margin: .9rem 0 .2rem !important}}
     @media (prefers-reduced-motion: no-preference) {{
         .stPlotlyChart {{animation: labfade .18s cubic-bezier(.2,.8,.2,1)}}
         @keyframes labfade {{from {{opacity: .35}} to {{opacity: 1}}}}
@@ -1323,21 +1362,35 @@ def page():
     _init()
     _style()
     ss = st.session_state
-    live = _settings_head()                  # Settings: the market and Live prices (decides the prices)
-    close, r, s, source, name = _load(live)
-    symbol = ex.yahoo_symbol(name)
-    # the Yahoo symbol whose prices are on screen, or None for the saved files
-    fetch = None if source != "live" else (name if ss.asset == ("live", name) else symbol)
-    typed = ss.get("typed_symbol")
-    spot = (" · showing the saved spot price" if ss.asset == ("saved", name) and name in ex.SAVED_SPOT
-            and typed == ex.yahoo_symbol(name) and source == "saved" else "")
-    _settings_rest(name)
-
-    st.markdown("<p class='lab-eyebrow'>TRY IT YOURSELF</p><p class='lab-title'>Test program</p>",
-                unsafe_allow_html=True)
+    head, presets = st.columns([1, 1.6], vertical_alignment="bottom")
+    with head:
+        st.markdown("<p class='lab-eyebrow'>TRY IT YOURSELF</p><p class='lab-title'>Test program</p>",
+                    unsafe_allow_html=True)
+    with presets:
+        _presets_row()
     tasks_box = st.container()           # filled at the end, once this run's results are known
-    # on a phone the model controls come after the chart, far down: a link straight to them
-    st.markdown("<p class='phone-only'><a class='jump' href='#model'>Jump to the model controls ↓</a></p>",
+
+    # the quote card: the market on the left, its picker and Live prices on the right. The right is
+    # drawn first, since Live prices decides which prices the left shows
+    with st.container(key="quote_card", border=True):
+        q_left, q_right = st.columns([1, 1.15], gap="large")
+        with q_right:
+            live = _market_controls()
+        close, r, s, source, name = _load(live)
+        symbol = ex.yahoo_symbol(name)
+        # the Yahoo symbol whose prices are on screen, or None for the saved files
+        fetch = None if source != "live" else (name if ss.asset == ("live", name) else symbol)
+        typed = ss.get("typed_symbol")
+        spot = (" · showing the saved spot price" if ss.asset == ("saved", name) and name in ex.SAVED_SPOT
+                and typed == ex.yahoo_symbol(name) and source == "saved" else "")
+        with q_left:
+            if fetch is None:
+                st.markdown(_quote_html(name, close, source, spot), unsafe_allow_html=True)
+            else:
+                _live_quote(name, close, fetch)
+
+    # on a phone the model card comes after the chart, far down: a link straight to it
+    st.markdown("<p class='phone-only'><a class='jump' href='#model'>Jump to the model ↓</a></p>",
                 unsafe_allow_html=True)
     if ss.auto_run and _controls_changed():         # a slider moved: run it before anything is drawn
         _run(_control_values())
@@ -1352,20 +1405,18 @@ def page():
     with right:                 # first in the code: a run made here reruns before the chart is drawn
         _model_panel(name, s, sums, a1)
     with main:
-        _herding_strip()
-        if fetch is None:
-            st.markdown(_quote_html(name, close, source, spot), unsafe_allow_html=True)
-        else:
-            _live_quote(name, close, fetch)
-        if fetch is None:
-            chart_panel(name, symbol, close, r, mixes, source, live)
-        else:
-            chart_panel_live(name, symbol, close, r, mixes, source, live, fetch)
-        shown = {m: sums[m] for m in _shown_mixes(a1) if sums[m] is not None}
-        if shown:
-            with st.container(key="insight"):
-                st.caption(ex.insight(name, s, ex.closest_mix(s, shown)))
+        with st.container(key="chart_card", border=True):
+            _herding_strip()
+            if fetch is None:
+                chart_panel(name, symbol, close, r, mixes, source, live)
+            else:
+                chart_panel_live(name, symbol, close, r, mixes, source, live, fetch)
+            shown = {m: sums[m] for m in _shown_mixes(a1) if sums[m] is not None}
+            if shown:
+                with st.container(key="insight"):
+                    st.caption(ex.insight(name, s, ex.closest_mix(s, shown)))
 
+    _settings_card(name)
     _write_link(name)
     spx_tail = c.saved_asset("S&P 500")[2]["tail"]
     _tasks(tasks_box, _tasks_done(name, s, sums), spx_tail)

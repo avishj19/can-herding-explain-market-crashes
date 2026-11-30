@@ -1545,6 +1545,35 @@ def day_events(path=DAY_EVENTS):
     return df
 
 
+# every saved price file, for the Sources page's timeline: (label, file, where it came from)
+DATA_SPANS = (("S&P 500 (from 1950)", market_data.MARKETS["spx"], "Yahoo Finance"),
+              ("S&P 500 (from 1928)", market_data.MARKETS["spx_1928"], "Yahoo Finance"),
+              ("Nasdaq-100", market_data.MARKETS["ndx"], "Yahoo Finance"),
+              ("Dow Jones", market_data.MARKETS["dow"], "MeasuringWorth"),
+              ("5 stocks (MSFT, DIS, HD, NKE, HON)", market_data.STOCKS / "MSFT.csv", "Yahoo Finance"),
+              ("Brent oil", COMMODITY_DIR / COMMODITIES["Brent oil"], "FRED"),
+              ("Gold", COMMODITY_DIR / COMMODITIES["Gold"], "Yahoo Finance"),
+              ("Copper", COMMODITY_DIR / COMMODITIES["Copper"], "Yahoo Finance"))
+
+
+def data_spans(files=DATA_SPANS):
+    """The first and last day of every saved price file (the Sources page's timeline): a list of dicts with
+    label, source, start and end (dates as 'YYYY-MM-DD') and days (rows in the file, read and checked by
+    market_data.load_prices; the Dow's known bad closes are still rows of the file). files: (label, path,
+    source) triples. A file that can't be read is left out, so one bad file never takes the page down."""
+    out = []
+    for label, path, source in files:
+        try:
+            idx = market_data.load_prices(path).index
+        except (OSError, ValueError, KeyError):
+            continue
+        if len(idx) == 0:
+            continue
+        out.append(dict(label=label, source=source, start=f"{idx[0]:%Y-%m-%d}", end=f"{idx[-1]:%Y-%m-%d}",
+                        days=len(idx)))
+    return out
+
+
 def day_story(day, move, sd, events=None):
     """What the page says about one big day a visitor clicked: the move, and the documented cause
     when that day is one of the Dow's 20 biggest (events: day_events()). Returns (text, sources)."""
@@ -1604,3 +1633,158 @@ def write_link(market, run, default_market=None, default_run=None):
     if default_market is not None:
         base["market"] = str(default_market)
     return {k: v for k, v in full.items() if base.get(k) != v}
+
+
+# ------------------------------------------------------------------ the Start page's top section (the hero)
+# The herding-strength slider, the daily-moves chart with its calm/wild band, and the replay of the
+# biggest one-day fall. scripts/web_numbers.py --hero saves start_hero() in web/hero.json; the page reads
+# it with hero_numbers(). Same recipe as docs/redesign/make_data.py (the approved mock-up).
+
+HERO_STOPS = ("off", 0.9, 1.0, "fit", 1.2, 1.4)   # slider stops: "off" = value traders only, "fit" = the S&P 500 fit
+HERO_BAND_DAYS = 125                              # the band looks at about half a year of days around each day
+HERO_POINTS = 1200                                # points drawn per chart (thin_indices keeps the big days)
+HERO_NEWS = 4                                     # at most this many documented big days are listed
+HERO_JSON = market_data.ROOT / "web" / "hero.json"
+
+
+def calm_wild_band(z, days=HERO_BAND_DAYS):
+    """The typical size of nearby moves, for the calm/wild band: for each day, the root-mean-square of the
+    daily moves z (in sd) over the days centred on it (days // 2 on each side, so an even `days` uses days + 1) (cut short at both ends of the history,
+    where fewer days are available). A calm stretch gives a small value, a wild stretch a large one.
+    Works on ALL days: the days a chart draws are thinned and keep the biggest moves, so a band taken from
+    them would come out too wide."""
+    z = finite_1d(z, "z")
+    days = _whole(days, "days", 1)
+    c = np.concatenate([[0.0], np.cumsum(z * z)])          # c[k] = sum of the first k squared moves
+    i = np.arange(len(z))
+    lo = np.maximum(0, i - days // 2)
+    hi = np.minimum(len(z), i + days // 2 + 1)
+    return np.sqrt((c[hi] - c[lo]) / (hi - lo))
+
+
+def hero_label(stop, p):
+    """The slider's name for a stop: "off", or the herding strength as text ("fit" shows the S&P 500
+    fit's a1 rounded to 2 decimals, e.g. "1.08")."""
+    if stop == "off":
+        return "off"
+    return f"{round(float(p['a1']), 2)}" if stop == "fit" else f"{float(stop)}"
+
+
+def _hero_chart(z, idx, band_days):
+    """One chart's points: x (positions), y (moves in sd) and band, all read off at positions idx."""
+    band = calm_wild_band(z, band_days)
+    return {"y": [round(float(v), 4) for v in z[idx]], "band": [round(float(v), 4) for v in band[idx]]}
+
+
+def replay_summary(price, value, z, mood):
+    """What the replay's closing sentence says, for one window of days (price, true value, trend-chaser
+    share z, their mood). The fall it describes always contains the biggest one-day fall in the window:
+        steep         the day of the biggest one-day fall (the plunge the replay shows)
+        peak, low     the highest price before steep, and the lowest price at or after it
+        days          low - peak (the trading days the fall took)
+        fall_pct      how far the price fell from peak to low, in %
+        news_pct      how far the true value (only the news moves it) moved over the same days, in %
+        z_start, z_top  the trend-chaser share at the peak, and its highest from peak to low
+        selling_days  of those days, how many had trend chasers whose mood was negative (mostly selling)
+        kind          "no_chasers" (none at all), "news_part" (the news moved at least a quarter as much
+                      as the price fell), or "crowd" (the news barely moved)"""
+    price, value = finite_1d(price, "price"), finite_1d(value, "value")
+    z, mood = finite_1d(z, "z"), finite_1d(mood, "mood")
+    if not len(price) == len(value) == len(z) == len(mood):
+        raise ValueError("price, value, z and mood need one value per day each")
+    if len(price) < 2 or np.any(price <= 0) or np.any(value <= 0):
+        raise ValueError("need at least 2 days of positive prices and values")
+    steep = int(np.argmin(price[1:] / price[:-1])) + 1
+    peak = int(np.argmax(price[:steep]))
+    low = steep + int(np.argmin(price[steep:]))
+    span = slice(peak + 1, low + 1)
+    fall = 100 * (1 - price[low] / price[peak])
+    news = 100 * (value[low] / value[peak] - 1)
+    z_top = float(z[peak:low + 1].max())                # peak day included, so z_top >= z_start
+    kind = "no_chasers" if z_top == 0 else "news_part" if abs(news) >= fall / 4 else "crowd"
+    return {"steep": steep, "peak": peak, "low": low, "days": low - peak, "fall_pct": round(float(fall), 4),
+            "news_pct": round(float(news), 4), "z_start": round(float(z[peak]), 4), "z_top": round(z_top, 4),
+            "selling_days": int(np.sum((z[span] > 0) & (mood[span] < 0))), "kind": kind}
+
+
+def _hero_crash(mm):
+    """The replay of one simulated history's biggest one-day fall (zoom_window): day, price, true value,
+    trend-chaser share z and the chartists' mood (0 when there are no trend chasers)."""
+    a, b = zoom_window(mm["r"], "crash")
+    z = mm["z"][a:b + 1]
+    mood = np.where(z > 0, mm["x"][a:b + 1], 0.0)
+    r4 = lambda v: [round(float(t), 4) for t in v]      # noqa: E731
+    out = {"day": list(range(a, b + 1)), "price": r4(mm["price"][a:b + 1]), "value": r4(mm["value"][a:b + 1]),
+           "z": r4(z), "mood": r4(mood)}
+    out["summary"] = replay_summary(out["price"], out["value"], out["z"], out["mood"])   # from the saved numbers
+    return out
+
+
+def _hero_stop(p, burn, stop, days, seed, points, band_days):
+    """Everything the page needs for one slider stop (see start_hero)."""
+    mix, a1 = ("fundamentalists", p["a1"]) if stop == "off" else ("herding", p["a1"] if stop == "fit" else stop)
+    r, err = run_mix(p, mix, a1, days, seed, burn)
+    if r is None:
+        raise ValueError(f"the history at stop {hero_label(stop, p)} ran away on day {runaway_day(err, burn)}; "
+                         "pick another seed")
+    z = np.asarray(moves_in_sd(r), dtype=float)
+    idx = thin_indices(z, points)
+    out = {"x": [int(i) for i in idx], **_hero_chart(z, idx, band_days),
+           "big": int(np.sum(np.abs(z) > BIG)), "worst": round(float(z.min()), 4)}
+    out["crash"] = _hero_crash(model_market(p, burn, mix, a1, p["a2"], p["v1"], days, seed))
+    return out
+
+
+def _hero_spx(points, band_days):
+    """The S&P 500's side of the hero: dates, moves in sd, band, big days and worst move (all days)."""
+    r = log_returns(saved_prices("S&P 500"))
+    z = np.asarray(moves_in_sd(r.values), dtype=float)
+    idx = thin_indices(z, points)
+    return {"x": [r.index[i].strftime("%Y-%m-%d") for i in idx], **_hero_chart(z, idx, band_days),
+            "big": int(np.sum(np.abs(z) > BIG)), "worst": round(float(z.min()), 4),
+            "bell_big": round(float(bell_big_days(len(z))), 4)}      # what a bell curve expects in as many days
+
+
+def hero_news(first, last, limit=HERO_NEWS):
+    """The Dow's documented big days (data/big_days_events.csv) dated from `first` to `last` ("YYYY-MM-DD"),
+    biggest move first, at most `limit`: [{"date", "move" (Dow %), "event" (one sentence)}]."""
+    limit = _whole(limit, "limit", 1)
+    ev = day_events()
+    ev = ev[(ev.index >= pd.Timestamp(first)) & (ev.index <= pd.Timestamp(last))]
+    ev = ev.reindex(ev["move_percent"].abs().sort_values(ascending=False, kind="stable").index).head(limit)
+    return [{"date": d.strftime("%Y-%m-%d"), "move": float(row["move_percent"]), "event": str(row["event"])}
+            for d, row in ev.iterrows()]
+
+
+def start_hero(p=None, burn=None, days=None, seed=None, points=HERO_POINTS, band_days=HERO_BAND_DAYS):
+    """The numbers for the Start page's top section, JSON-ready (plain lists, 4 decimals, no NaN).
+    Defaults: the S&P 500 fit, the S&P 500's length in days, and the first held-out seed of
+    web/numbers.json (the recipe of docs/redesign/make_data.py). For each slider stop in HERO_STOPS:
+    "x" (a day number per drawn point), "y" (moves in sd), "band" (typical nearby move, calm_wild_band,
+    read off at x), "big" (days beyond 4 sd) and "worst" (most negative move) over ALL days, and "crash"
+    (replay of the biggest one-day fall). "spx" has the same with dates; "news" the Dow's documented
+    big days within the S&P points' dates. A history that runs away raises ValueError."""
+    if p is None or burn is None:
+        fp, fb = fitted_settings()
+        p, burn = (fp if p is None else p), (fb if burn is None else burn)
+    if days is None:
+        days = len(log_returns(saved_prices("S&P 500")))
+    if seed is None:
+        seed = int(web_numbers()["recipe"]["seeds"][0])
+    days, seed = _whole(days, "days", MIN_DAYS), _whole(seed, "seed", 0)
+    points = _whole(points, "points", 4)
+    labels = [hero_label(s, p) for s in HERO_STOPS]
+    model_out = {lab: _hero_stop(p, burn, s, days, seed, points, band_days) for lab, s in zip(labels, HERO_STOPS)}
+    spx = _hero_spx(points, band_days)
+    return {"stops": labels, "fit": hero_label("fit", p), "days": days, "points": points,
+            "band_days": band_days, "seed": seed, "model": model_out, "spx": spx,
+            "news": hero_news(spx["x"][0], spx["x"][-1])}
+
+
+def hero_numbers(path=HERO_JSON):
+    """The saved hero numbers (web/hero.json, made by `python3 scripts/web_numbers.py --hero`)."""
+    d = json.loads(open(path).read())
+    need = {"stops", "fit", "days", "points", "band_days", "seed", "model", "spx", "news"}
+    if not need <= set(d):
+        raise ValueError(f"{path} is missing {sorted(need - set(d))}; run scripts/web_numbers.py --hero")
+    return d

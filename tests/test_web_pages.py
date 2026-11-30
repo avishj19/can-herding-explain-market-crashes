@@ -299,7 +299,8 @@ def test_workspace_dial_caption_names_no_color_the_dot_is_not(open_page):
     # WS-8: "White dot" while the dot was near-black in light mode (light mode is gone; ?mode=light changes nothing)
     at = open_page("web/page_explore.py", mode="light")
     dot = _trace(_fig(at, "dial"), "Shown now")["marker"]["color"]
-    assert dot == "#F2F4F8"
+    from web import common as wc
+    assert dot == wc.REAL           # the real-market color, whatever its value (dashboard redesign changed it)
     text = _captions(at)
     assert "Solid dot: the history shown now" in text and "White dot" not in text
 
@@ -651,7 +652,7 @@ def test_workspace_crypto_is_labeled_and_its_prices_are_readable(app):
     at = app(daily=daily, intraday=lambda t, p, i: bars, ticker="SHIB-USD")
     assert not at.exception, [e.value for e in at.exception]
     head = " ".join(m.value for m in at.markdown if "class='price'" in m.value)
-    assert "Crypto · live from Yahoo" in head and "Stock" not in head
+    assert "Crypto · Live · Yahoo Finance" in head and "Stock" not in head
     want = _sig4(daily.iloc[-1])                       # 4 significant digits, not 0.00
     assert f"<span class='price'>{want}</span>" in head and want.strip("0.") != ""
     year = daily[daily.index > daily.index[-1] - pd.Timedelta(weeks=52)]     # 52 weeks = 364 dates here
@@ -695,7 +696,7 @@ def test_workspace_survives_yahoo_failing_after_a_live_ticker_is_open(app, monke
     assert any("ZZQ" in t.value for t in at.toast)
     spx = pd.read_csv(ROOT / "data" / "sp500_daily.csv", index_col=0)["Close"]
     assert f"{spx.iloc[-1]:,.2f}" in " ".join(m.value for m in at.markdown)     # the saved S&P close
-    at.run()                                       # next run: the sidebar shows the reason
+    at.run()                                       # next run: the market picker shows the reason
     assert any("ZZQ" in e.value for e in at.error)
 
 

@@ -1,29 +1,28 @@
-# The web app's one color set (dark only since the redesign, docs/redesign/README.md), styled after a
-# trading terminal: black screen, amber for the site's own frame (headings, labels, the active tab,
-# buttons), white numbers. Amber is only ever the frame: inside a chart, color always means data
+# The web app's one color set (dark only): the dashboard redesign (29 Nov 2026, docs/redesign/dashboard.html):
+# near-black, graphite panels, light-gray text, orange for the site's own frame (headings, labels, the active page). Amber is only ever the frame: inside a chart, color always means data
 # (web/common.py lists what each color means).
 [theme]
 base = "dark"
 showWidgetBorder = true
-baseRadius = "2px"
-buttonRadius = "2px"
+baseRadius = "10px"
+buttonRadius = "10px"
 # plain sans for the explanations (easy to read for beginners), monospace for headings and numbers.
 # Names only: web/common.py's CSS loads both fonts from Google at the start. A font URL here made
 # Streamlit load them a second time and hold back the top navigation until then (about 4 s late).
-font = "IBM Plex Sans, sans-serif"
-headingFont = "JetBrains Mono, monospace"
+font = "Inter, sans-serif"
+headingFont = "Inter, sans-serif"
 codeFont = "JetBrains Mono, monospace"
 
 primaryColor = "#FFA028"
-backgroundColor = "#000000"
-secondaryBackgroundColor = "#0D0D0D"
-textColor = "#ECEAE4"
+backgroundColor = "#020203"
+secondaryBackgroundColor = "#0B0B0E"
+textColor = "#E6E7ED"
 # input borders a bit lighter than the panel lines, so a text box is visible (at least 3:1 on the page and on the panel color)
-borderColor = "#606060"
+borderColor = "#5F6068"
 linkColor = "#FFA028"
-dataframeHeaderBackgroundColor = "#141414"
+dataframeHeaderBackgroundColor = "#121216"
 dataframeHeaderTextColor = "#FFA028"
-dataframeBorderColor = "#222222"
+dataframeBorderColor = "#1E1F24"
 
 [server]
 headless = true

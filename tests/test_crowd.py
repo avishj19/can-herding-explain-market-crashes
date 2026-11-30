@@ -54,12 +54,16 @@ def test_crowd_counts_rejects_bad_n():
         ex.crowd_counts([0.5], [0.0], n=0)
 
 
-# Spec: the Start page shows the crowd: one canvas, the counts from crowd_counts for the default history's
-# crash window, and a caption whose numbers are the counts on the day before and the day of the fall.
-def test_start_page_crowd(open_page):
+# Spec: the crowd picture shows the counts from crowd_counts for the default history's crash window.
+# Changed 29 Nov on purpose (Start hero redesign): the crowd picture left the Start page (the hero's replay
+# draws the crash instead, tested in test_start_hero_page.py), so this checks it where it lives now, Story
+# step 3 (which shows no caption: crowd(caption=False)). The old caption check went with the Start page.
+def test_story_crowd(open_page):
     import json as _json
     import re
-    at = open_page("web/page_guide.py")
+    at = open_page("web/page_story.py")
+    at.session_state["story_step"] = 2
+    at.run()
     html = [h.proto.body for h in at.get("html") if "crowd-cv" in h.proto.body]
     assert len(html) == 1
     data = _json.loads(re.search(r"const D = (\{.*?\}), C = ", html[0]).group(1))
@@ -71,10 +75,13 @@ def test_start_page_crowd(open_page):
     assert data["counts"] == ex.crowd_counts(mm["z"][a:b + 1], mm["x"][a:b + 1], 500).tolist()
     k = data["crash"]
     assert mm["r"][a + k - 1] == mm["r"].min()                       # k: the day the biggest fall ends
-    n = data["counts"]
-    cap = " ".join(x.value for x in at.caption)
-    assert f"optimists go from {n[k - 1][1]} to {n[k][1]} and pessimists from {n[k - 1][2]} to {n[k][2]}" in cap
     assert "prefers-reduced-motion" in html[0] and "isConnected" in html[0]   # still for reduced motion; no leak
+
+
+# Spec: the Start page no longer draws the crowd picture (the hero replaces it).
+def test_start_page_has_no_crowd_picture(open_page):
+    at = open_page("web/page_guide.py")
+    assert not [h for h in at.get("html") if "crowd-cv" in h.proto.body]
 
 
 # Spec: _loglog_path maps (0.1 sd, share 1) to the box's top-left corner (10, 8) and (30 sd, 1e-5) to its
@@ -102,5 +109,5 @@ def test_steps_html_draws_the_real_curves_and_mix():
     assert g._loglog_path(grid, ex.bell_tail(grid)) in html
     assert html.count("r='3.6'") == round(400 / 500 * 84) + round(60 / 500 * 84)   # filled: value traders + optimists
     assert html.count("stroke-width='1.4'") == 84 - html.count("r='3.6'")           # hollow: pessimists
-    for k in ("STEP 1", "STEP 2", "STEP 3"):
+    for k in ("01 · TEST THE COPYING", "02 · BUILD", "03 · COMPARE"):   # plain words (29 Nov)
         assert k in html

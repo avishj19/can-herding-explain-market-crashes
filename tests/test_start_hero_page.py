@@ -1,0 +1,150 @@
+"""web/start_hero.py: the top of the Start page (the HerdCast hero). The drawing itself runs in the browser
+(web/start_hero/index.html; checked by hand in a real browser, see NEXT_STEPS.md). What can be proven here:
+the component is handed exactly the numbers of explore.hero_numbers(), the site's own colors and three
+correct facts; the page renders without errors; and the wording the approved design shows is in the file."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from test_web_pages import open_page  # noqa: F401
+
+from herding import explore as ex
+from web import common as c
+from web import start_hero as sh
+
+ROOT = Path(__file__).resolve().parent.parent
+HTML = (ROOT / "web" / "start_hero" / "index.html").read_text()
+
+
+def _component(at):
+    """The hero's arguments as the browser receives them (Streamlit sends them as JSON)."""
+    found = [e for e in at.get("component_instance") if e.proto.component_name.endswith("start_hero")]
+    assert len(found) == 1
+    return json.loads(found[0].proto.json_args)
+
+
+# ---------------------------------------------------------------- hero_facts (worked out by hand)
+# Spec: years = days / 252 rounded (19,329 / 252 = 76.7 -> 77); bm_model with a comma and no decimals;
+# spx_years = S&P 500 days / 252, no decimals.
+def test_hero_facts_by_hand():
+    f = sh.hero_facts({"bm_model": 1534.4}, 19329, 19329)
+    assert f == {"years": "77", "bm_model": "1,534", "spx_years": "77"}
+
+
+def test_hero_facts_use_each_input_not_a_constant():
+    # a second input with its own answer: a function returning the one answer above would fail here
+    f = sh.hero_facts({"bm_model": 2_000_000.6}, 2520, 504)
+    assert f == {"years": "2", "bm_model": "2,000,001", "spx_years": "10"}
+
+
+def test_hero_facts_edges():
+    assert sh.hero_facts({"bm_model": 0.4}, 252, 252) == {"years": "1", "bm_model": "0", "spx_years": "1"}
+    with pytest.raises(KeyError):
+        sh.hero_facts({}, 252, 252)                       # the Black Monday wait is required, not guessed
+
+
+# ---------------------------------------------------------------- colors: the site's one palette
+# Spec: every color the component draws with is one of web.common.pal()'s colors (no second palette).
+def test_hero_colors_are_the_sites_palette():
+    p, h = c.pal(), sh.hero_colors()
+    assert h["text"] == p["REAL"] and h["muted"] == p["MUTED"] and h["orange"] == p["ACCENT"]
+    assert h["up"] == p["UP"] and h["down"] == p["DOWN"] and h["panel"] == p["PANEL"] and h["grid"] == p["GRID"]
+    assert (h["value"], h["chaser"], h["herd"]) == tuple(p["MIXC"][k] for k in ("fundamentalists", "chartists", "herding"))
+    assert set(h.values()) <= set(v for v in p.values() if isinstance(v, str)) | set(p["MIXC"].values())
+
+
+def test_component_file_has_no_palette_of_its_own():
+    # the site's palette colors must not be typed into the component; it takes them from the page
+    p = c.pal()
+    for name in ("ACCENT", "BLUE", "PANEL", "UP", "DOWN", "REAL", "BELL", "MUTED"):
+        assert p[name].lower() not in HTML.lower(), name
+    for v in p["MIXC"].values():
+        assert v.lower() not in HTML.lower()
+
+
+# ---------------------------------------------------------------- the numbers it is handed
+# Spec: the data is explore.hero_numbers() unchanged.
+def test_hero_args_pass_hero_numbers_unchanged():
+    data = ex.hero_numbers()
+    cc = ex.crash_check(ex.web_numbers(), ex.log_returns(ex.saved_prices("S&P 500")).values)
+    a = sh.hero_args(data, cc, 19329)
+    assert a["data"] is data and a["c"] == sh.hero_colors()
+    assert a["facts"] == sh.hero_facts(cc, 19329, data["days"])
+
+
+# Spec: the component indexes every stop's series by position, so the lists in each stop must be as long as
+# its x, the crash lists must agree with each other, and the stops named in 'stops' must all exist.
+def test_hero_numbers_have_the_shape_the_component_draws():
+    d = ex.hero_numbers()
+    assert d["fit"] in d["stops"] and d["stops"][0] == "off" and len(d["stops"]) == 6
+    for k in d["stops"]:
+        m = d["model"][k]
+        assert len(m["x"]) == len(m["y"]) == len(m["band"]) == d["points"]
+        cr = m["crash"]
+        assert len({len(cr[n]) for n in ("day", "price", "value", "z", "mood")}) == 1
+        assert min(m["y"]) == pytest.approx(m["worst"], abs=1e-9)
+        assert all(-1 <= v <= 1 for v in cr["mood"]) and all(0 <= v <= 1 for v in cr["z"])
+    s = d["spx"]
+    assert len(s["x"]) == len(s["y"]) == len(s["band"])
+    assert d["news"] and all({"date", "move", "event"} <= set(n) for n in d["news"])   # the marks' hover text
+
+
+# ---------------------------------------------------------------- the page
+def test_start_page_hands_the_component_the_backend_numbers(open_page):
+    at = open_page("web/page_guide.py")
+    assert not at.exception
+    got = _component(at)
+    assert got["data"] == json.loads(json.dumps(ex.hero_numbers()))
+    cc = ex.crash_check(ex.web_numbers(), ex.log_returns(ex.saved_prices("S&P 500")).values)
+    spx_days = len(ex.log_returns(ex.saved_prices("S&P 500")))
+    assert got["facts"]["bm_model"] == f"{cc['bm_model']:,.0f}"
+    assert got["facts"]["spx_years"] == f"{spx_days / ex.YEAR_DAYS:.0f}"
+    assert got["c"] == sh.hero_colors()
+
+
+def test_start_page_keeps_its_sections_below_the_hero(open_page):
+    at = open_page("web/page_guide.py")
+    html = " ".join(h.proto.body for h in at.get("html"))
+    for text in ("DOES OUR PRETEND MARKET LOOK REAL?", "HOW WE CHECKED", "LEARN MORE",
+                 "How long until a crash like 19 October 1987?"):
+        assert text in html
+    assert "THE QUESTION" not in html                   # the old hero is gone
+    assert "The full answer, with every number" in [e.label for e in at.expander]
+
+
+def test_site_name_and_module_list():
+    app = (ROOT / "app.py").read_text()
+    assert 'page_title="HerdCast"' in app
+    assert '"web.start_hero"' in app.split("SITE_MODULES")[1].split("]")[0]
+
+
+# ---------------------------------------------------------------- the wording the approved design shows
+@pytest.mark.parametrize("text", [
+    "HERDCAST · THE EXPERIMENT",
+    "Can traders copying each other cause a stock market crash?",
+    "The model is a market of 500 traders. Its only news is bell-curve news: mostly small, never extreme.",
+    "Move the slider. Start with herding off.",
+    "Big days (over 4 sd)", "Biggest fall", "Close to the S&amp;P 500?", "big days within 20% of it",
+    "Play the biggest fall", "at this herding strength",
+    "The short answer: partly", "Crashes happen, but less often",
+    "Show the charts", "Play again", "The biggest fall, day by day",
+    "Value traders", "Optimists (trend chasers who buy)", "Pessimists (trend chasers who sell)",
+    "Trend chasers", "The crowd's mood", "Price vs true value",
+    "Herding off.", "Best fit.", "More herding, calmer market.", "Wilder.",
+    "No herding, no crash.", "prefers-reduced-motion",
+])
+def test_the_design_wording_is_in_the_component(text):
+    assert text in HTML
+
+
+def test_old_wording_is_not_in_the_component():
+    for old in ("chartists", "fundamentalists", "bulls", "Gaussian", "yrs"):
+        assert old not in HTML.replace("economists call them chartists", "")
+
+
+def test_the_component_sets_its_own_height():
+    assert "streamlit:setFrameHeight" in HTML and "ResizeObserver" in HTML
+    assert re.search(r"@media \(max-width:900px\)\{\.exp\{grid-template-columns:1fr", HTML)   # the columns stack
+
