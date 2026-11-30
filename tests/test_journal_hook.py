@@ -122,3 +122,33 @@ def test_existing_files_with_a_private_word_are_cleaned(tmp_path, monkeypatch):
 def test_the_private_word_list_is_never_committed():
     ignored = (ROOT / ".gitignore").read_text()
     assert hook.TERMS_FILE.name in ignored
+
+
+
+# GitHub refuses any file over 100 MiB. journal/1769bda2-...jsonl reached 95.2 MiB (99.8 MB) on 29 Nov 2026 and grows
+# whenever that session is reopened; the journal must not be trimmed (docs/memory.md rule 8). This alarm fails
+# while there is still about 4 MiB of room, so the problem shows up here before a push is refused.
+GITHUB_LIMIT = 100 * 1024 ** 2
+ALARM = 96 * 1024 ** 2
+
+
+def near_limit(folder):
+    """Files under folder bigger than ALARM, with their sizes in MiB."""
+    return {p.relative_to(folder).as_posix(): round(p.stat().st_size / 1024 ** 2, 1)
+            for p in folder.rglob("*") if p.is_file() and p.stat().st_size > ALARM}
+
+
+def test_no_journal_file_is_near_githubs_size_limit():
+    big = near_limit(ROOT / "journal")
+    assert not big, (f"journal files near GitHub's 100 MiB limit (sizes in MiB): {big}. Don't trim them (rule 8); "
+                     f"see NEXT_STEPS.md, 29 Nov: the options were Git LFS or not reopening that session.")
+
+
+def test_size_alarm_fires_just_above_96_mib(tmp_path):
+    (tmp_path / "small.jsonl").write_text("{}")
+    with open(tmp_path / "big.jsonl", "wb") as f:      # sparse: 97 MiB long, no real disk space
+        f.truncate(97 * 1024 ** 2)
+    with open(tmp_path / "edge.jsonl", "wb") as f:     # exactly 96 MiB: not yet
+        f.truncate(ALARM)
+    assert near_limit(tmp_path) == {"big.jsonl": 97.0}
+    assert ALARM < GITHUB_LIMIT

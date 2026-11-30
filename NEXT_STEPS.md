@@ -152,3 +152,5 @@ Decisions made without Avish (overnight) are listed under "Decisions" below.
   always lands on the real value when frames are paused. Crowd: resize listener removed once the crowd leaves the page.
 - Open: the "✓ yes" next to a 3.10 tail exponent while the target reads 2.6 to 3.0 (it means "closest of three");
   on narrow windows the rail covers the page's left edge.
+- Journal size: journal/1769bda2-...jsonl is 95.2 MiB; GitHub refuses files over 100 MiB. Avish chose a size alarm
+  (tests/test_journal_hook.py fails above 96 MiB) over Git LFS. Avoid reopening session 1769bda2.
