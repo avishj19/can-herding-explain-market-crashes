@@ -138,12 +138,6 @@ def _crash_chart(rows, cc):
     return fig
 
 
-@st.cache_data(show_spinner=False)
-def _spx_tail_band(stamp):
-    """The S&P 500's own 95% interval for its tail exponent (explore.tail_interval), once per data file."""
-    return ex.tail_interval(ex.log_returns(ex.saved_prices("S&P 500")).values)
-
-
 def _scoreboard(rows):
     """The proposal's checks in one table (wrapping its text): what the proposal said, what came out, the verdict."""
     st.table(pd.DataFrame(rows).set_index("Check"))
@@ -248,7 +242,7 @@ def page():
 
         # 2 ------------------------------------------------------------------
         tails = nums["checks"]["herding"]["tail"]
-        band = _spx_tail_band(c.file_stamp(ex.market_data.SPX))       # the S&P 500's own 95% interval
+        band = c.spx_tail_band()       # the S&P 500's own 95% interval
         tres = ex.tail_check(tails, close=band)   # skips the histories that ran away (None) and counts them
         lo, hi = ex.PROPOSAL_TAIL
         st.header("3. With herding, the tail exponent is about 3", anchor="check-3")

@@ -181,29 +181,35 @@ def hero_css():
             .replace("__DOWN__", p["DOWN"]).replace("__REAL__", p["REAL"]))
 
 
-def evidence_rows(spx, spx_r, nums, mixes):
+def evidence_rows(spx, spx_r, nums, mixes, band):
     """The 'Market vs model' table's rows: the S&P 500 (its own numbers), the herding model and value
-    traders only (each the median of the saved held-out histories), with which of the two the S&P 500
-    is closest to (explore.closest_mix). Each row: (name, note, recent daily moves or None, tail,
-    kurtosis, memory, verdict)."""
+    traders only (each the median of the saved held-out histories). Each model row's verdict is the
+    proposal's tail check, explore.tail_check, the same call as the Checks page's check 3: "yes" when the
+    median tail exponent is inside PROPOSAL_TAIL, "close" when it is not but lies in band (the S&P 500's
+    own 95% range, common.spx_tail_band), else "no". Each row: (name, note, recent daily moves or None,
+    tail, kurtosis, memory, verdict)."""
     med = {m: {k: ex.spread(nums["checks"][m][k])["median"] for k in ("tail", "kurtosis", "memory")}
            for m in ("herding", "fundamentalists")}
-    closest = ex.closest_mix(spx, med)
+
+    def verdict(m):
+        t = ex.tail_check(nums["checks"][m]["tail"], close=band)
+        return "yes" if t["passed"] else "close" if t["close"] else "no"
+
     last = lambda r: None if r is None else [abs(float(v)) for v in np.asarray(r)[-240:]]
     n = len(nums["recipe"]["seeds"])
     return [("S&P 500", "the 500 biggest US companies' stocks, since 1950", last(spx_r), spx["tail"], spx["kurtosis"],
              spx["memory"], "target"),
             ("Model, with herding", f"middle value of {n} simulated histories", last(mixes.get("herding", (None,))[0]),
-             *med["herding"].values(), "yes" if closest == "herding" else "no"),
+             *med["herding"].values(), verdict("herding")),
             ("Model, value traders only", f"no herding · middle of {n} simulated histories", last(mixes.get("fundamentalists", (None,))[0]),
-             *med["fundamentalists"].values(), "yes" if closest == "fundamentalists" else "no")]
+             *med["fundamentalists"].values(), verdict("fundamentalists"))]
 
 
 def evidence_html(rows):
     p = c.pal()
     color = {"S&P 500": p["REAL"], "Model, with herding": p["MIXC"]["herding"],
              "Model, value traders only": p["MIXC"]["fundamentalists"]}
-    word = {"target": "<span class='tag'>the real one</span>", "yes": "<span class='tag up'>✓ yes</span>",
+    word = {"target": "<span class='tag'>the real one</span>", "yes": "<span class='tag up'>✓ yes</span>", "close": "<span class='tag'>≈ close</span>",
             "no": "<span class='tag dn'>✗ no</span>"}
     body = "".join(
         f"<tr><td><b>{name}</b><small>{note}</small></td>"
@@ -219,7 +225,7 @@ def evidence_html(rows):
             f"<th><span class='t' title='0 for a bell curve; bigger means more very calm and very wild days. "
             f"(Kurtosis minus 3.)'>Excess kurtosis</span></th>"
             f"<th><span class='t' title='Do wild days come in bursts? 0 means no; above 0 means a wild day is often followed "
-            f"by more. (Experts: volatility clustering.)'>Bursts</span></th><th>Looks real?</th></tr></thead>"
+            f"by more. (Experts: volatility clustering.)'>Bursts</span></th><th><span class='t' title='The proposal&#39;s check 3, as on the Checks page: is the middle tail exponent inside {lo} to {hi}? Close: just outside it, but inside the S&amp;P 500&#39;s own uncertainty about its tail.'>Tail on target?</span></th></tr></thead>"
             f"<tbody>{body}</tbody></table><p class='muted' style='margin:.5rem 0 0;font-size:.8rem'>Hover a column name to "
             f"see what it means. The proposal's target for the tail exponent: {lo} to {hi}.</p></div>")
 
@@ -253,7 +259,7 @@ def page():
     st.html("<div class='sec'><b>01</b>DOES THE MODEL LOOK LIKE THE S&amp;P 500?</div>")
     run = c.default_run()
     a, b = st.columns([1.55, 1], gap="medium")
-    a.html(evidence_html(evidence_rows(spx, spx_r.values, nums, c.run_mixes(**run))))
+    a.html(evidence_html(evidence_rows(spx, spx_r.values, nums, c.run_mixes(**run), c.spx_tail_band())))
     b.html(wait_bars_html(cc, spx["days"] / ex.YEAR_DAYS))
 
     st.html("<div class='sec'><b>02</b>HOW WE CHECKED</div>")

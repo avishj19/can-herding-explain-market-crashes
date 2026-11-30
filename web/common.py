@@ -726,6 +726,17 @@ def _saved_asset(name, stamp):
     return close, r, ex.summary(r.values)
 
 
+@st.cache_data(show_spinner=False)
+def _spx_tail_band(stamp):
+    return ex.tail_interval(ex.log_returns(ex.saved_prices("S&P 500")).values)
+
+
+def spx_tail_band():
+    """The S&P 500's own 95% interval for its tail exponent (explore.tail_interval), read again when its
+    file changes. Shared by Start and Checks, so both judge the tail with the same "close" range."""
+    return _spx_tail_band(file_stamp(ex.market_data.SPX))
+
+
 def saved_asset(name):
     """(closes, daily log returns, summary) of one saved market, read again when data/ changes."""
     return _saved_asset(name, data_stamp())

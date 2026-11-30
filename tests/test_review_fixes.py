@@ -101,3 +101,33 @@ def test_sources_page_names_the_proposals_source_change(open_page):
     text = _text(at)
     assert "Dewachter, H. & Lyrio, M." in text
     assert "planned to take the S&P 500 from Stooq" in text and "within 0.12%" in text
+
+
+# Spec: Start's "Tail on target?" column is the proposal's tail check, the same explore.tail_check call as
+# the Checks page's check 3: "yes" inside PROPOSAL_TAIL, "close" outside it but inside the S&P 500's own
+# range (band), else "no". It used to say "✓ yes" for whichever model was closer, so a tail of 3.10 got a
+# tick right above the caption "target 2.6 to 3.0" while the Checks page said "Close".
+def test_start_table_verdict_is_the_proposal_tail_check():
+    from web import page_guide as g
+    spx = {"tail": 2.92, "kurtosis": 25.2, "memory": 0.20}
+    band = (2.57, 3.34)
+
+    def nums(herding_tails):
+        row = lambda tails: {"tail": tails, "kurtosis": [1.0] * len(tails), "memory": [0.1] * len(tails)}
+        return {"checks": {"herding": row(herding_tails), "fundamentalists": row([6.4, 6.3, 6.5])},
+                "recipe": {"seeds": [1, 2, 3]}}
+
+    for tails, want in (([2.8, 2.9, 3.0], "yes"), ([3.0, 3.1, 3.2], "close"), ([3.4, 3.5, 3.6], "no"),
+                        ([2.6, 2.6, 2.6], "yes"), ([3.0, None, 3.0], "yes")):   # edges count; a runaway is skipped
+        rows = g.evidence_rows(spx, None, nums(tails), {}, band)
+        assert rows[1][-1] == want, (tails, rows[1][-1])
+        assert rows[2][-1] == "no"                                   # value traders: tail 6.4, far outside
+
+    # the saved numbers: Start and the Checks page reach the same verdict on the same 40 histories
+    from web import common as c
+    real = c.numbers()
+    want = ex.tail_check(real["checks"]["herding"]["tail"], close=band)
+    rows = g.evidence_rows(spx, None, real, {}, band)
+    assert rows[1][-1] == ("yes" if want["passed"] else "close" if want["close"] else "no") == "close"
+    html = g.evidence_html(rows)
+    assert "≈ close" in html and "Tail on target?" in html and "✓ yes" not in html
