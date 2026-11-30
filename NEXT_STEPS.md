@@ -143,3 +143,12 @@ Decisions made without Avish (overnight) are listed under "Decisions" below.
 - Tests: tests/test_start_hero.py (Python numbers), tests/test_start_hero_page.py (page). Full suite 1,445 passed; stress test 0.
 - Still open: the older Start sections below the hero still say "Pretend market" / "Huge days" (WORDING.md); the number tick
   still flashes red/green (Avish earlier asked to calm it); commit messages are Avish's (rule 5).
+
+## 29 Nov, evening: fixes after the HerdCast build (not committed yet)
+- Start page wording now follows WORDING.md (no "Pretend market", "Huge days", "copycats" on Start; Story still says "copycats").
+- Side rail: links 87 px wide (were 35), light-blue outline for the open page, light-blue hover glow (Avish chose blue
+  although blue also means value traders). Avish's logo redrawn as web/logo.svg, put in the page by SITE_SCRIPT, stripes wave.
+- Number tick: slides old -> new value (no random digits, gray highlight instead of green/red), with a 0.4 s timer so it
+  always lands on the real value when frames are paused. Crowd: resize listener removed once the crowd leaves the page.
+- Open: the "✓ yes" next to a 3.10 tail exponent while the target reads 2.6 to 3.0 (it means "closest of three");
+  on narrow windows the rail covers the page's left edge.

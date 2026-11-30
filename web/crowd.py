@@ -85,7 +85,9 @@ CROWD_HTML = """<div class="crowd" id="crowd-box">
     tip.textContent = "Trader #" + (id + 1) + " · " + ["careful buyer: buys when the price looks cheap", "copycat, buying with the crowd", "copycat, selling with the crowd"][kind[id]];
     tip.style.left = (e.clientX - box.getBoundingClientRect().left + 12) + "px"; tip.style.top = (e.clientY - box.getBoundingClientRect().top + 12) + "px"; tip.style.opacity = 1; });
   cv.addEventListener("mouseleave", () => tip.style.opacity = 0);
-  window.addEventListener("resize", draw);
+  // off the Story page the crowd is gone, so a later resize must not draw it (it threw "Cannot set properties of null")
+  function onResize() { if (cv.isConnected) draw(); else window.removeEventListener("resize", onResize); }
+  window.addEventListener("resize", onResize);
   draw();
   (function frame(t) {
     if (!cv.isConnected) return;                  // the page was redrawn: this copy stops

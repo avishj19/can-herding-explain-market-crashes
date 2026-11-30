@@ -107,9 +107,11 @@ def test_start_page_hands_the_component_the_backend_numbers(open_page):
 def test_start_page_keeps_its_sections_below_the_hero(open_page):
     at = open_page("web/page_guide.py")
     html = " ".join(h.proto.body for h in at.get("html"))
-    for text in ("DOES OUR PRETEND MARKET LOOK REAL?", "HOW WE CHECKED", "LEARN MORE",
+    for text in ("DOES THE MODEL LOOK LIKE THE S&amp;P 500?", "HOW WE CHECKED", "LEARN MORE",
                  "How long until a crash like 19 October 1987?"):
         assert text in html
+    for old in ("Pretend", "PRETEND", "Huge days", "copycats", "Careful buyers", "Real life", "copying market"):
+        assert old not in html                          # WORDING.md's term list (29 Nov)
     assert "THE QUESTION" not in html                   # the old hero is gone
     assert "The full answer, with every number" in [e.label for e in at.expander]
 
@@ -148,3 +150,30 @@ def test_the_component_sets_its_own_height():
     assert "streamlit:setFrameHeight" in HTML and "ResizeObserver" in HTML
     assert re.search(r"@media \(max-width:900px\)\{\.exp\{grid-template-columns:1fr", HTML)   # the columns stack
 
+
+# ---- 29 Nov fixes: the calm number tick, the logo, the crowd's resize listener
+
+def test_number_ticks_slide_instead_of_scrambling():
+    """No random digits (a screenshot mid-tick showed made-up numbers), no green/red flash, and a timer that
+    writes the real value even when the browser pauses animation frames."""
+    hero = (ROOT / "web" / "start_hero" / "index.html").read_text()
+    for code in (hero, c.SITE_SCRIPT):
+        assert "Math.random" not in code.split("function tick")[1].split("function ")[0]
+        assert '"t-up"' not in code.split("function tick")[1].split("function setNum")[0].replace('remove("t-up"', "")
+    assert "el._f = setTimeout" in hero and "el._f = setTimeout" in c.SITE_SCRIPT
+
+
+def test_logo_is_inlined_without_raw_tags_in_the_script():
+    """The logo goes into the page as a real SVG (so its stripe wave plays); raw tags inside the script made
+    Streamlit drop the whole site script."""
+    body = c.SITE_SCRIPT.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+    assert "<svg" not in body and "\\u003csvg" in body and "hc-logo" in body
+    svg = (ROOT / "web" / "logo.svg").read_text()
+    assert svg.count('class="hc-s') == 3 and "prefers-reduced-motion" in svg
+
+
+def test_crowd_resize_listener_stops_off_the_story_page():
+    from web import crowd
+    src = Path(crowd.__file__).read_text()
+    assert 'window.addEventListener("resize", draw)' not in src
+    assert 'removeEventListener("resize", onResize)' in src

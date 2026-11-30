@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 140 915 970" role="img" aria-label="HerdCast">
+  <!-- HerdCast logo (Avish's design, 29 Nov 2026), redrawn as vectors from his image: two bars of an H
+       joined by three diagonal stripes (the crowd moving together). Orange = the site's frame (ACCENT).
+       The stripes dim and brighten one after another in a slow, smooth wave (3.6 s, eased); still for
+       visitors who ask for reduced motion. Class names start with hc- because the site puts this
+       SVG straight into the page (web/common.py, SITE_SCRIPT), where its style rules are page-wide. -->
+  <style>
+    .hc-s { animation: hc-wave 3.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+    .hc-s2 { animation-delay: .3s; }
+    .hc-s3 { animation-delay: .6s; }
+    @keyframes hc-wave { 0%, 55%, 100% { opacity: 1; } 25% { opacity: .35; } }
+    @media (prefers-reduced-motion: reduce) { .hc-s { animation: none; } }
+  </style>
+  <g fill="#FFA028">
+    <rect x="190" y="160" width="227" height="930"/>
+    <rect x="815" y="160" width="250" height="930"/>
+    <polygon class="hc-s" points="417,330 815,560 815,657 417,432"/>
+    <polygon class="hc-s hc-s2" points="417,487 815,715 815,805 417,580"/>
+    <polygon class="hc-s hc-s3" points="417,632 815,862 815,962 417,732"/>
+  </g>
+</svg>

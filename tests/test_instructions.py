@@ -172,5 +172,5 @@ def test_start_here_numbers(open_page):
     p = math.floor(math.log10(cc["bm_bell"]))
     assert p == 114 and "10¹¹⁴ years" in bars[0]
     assert "77 years" in bars[0] and f"{cc['bm_model']:,.0f} years" == "1,534 years" and "1,534 years" in bars[0]
-    assert all(x in bars[0] for x in ("Plain random noise", "Our copying market", "Real life"))
+    assert all(x in bars[0] for x in ("Bell curve", "The model, with herding", "S&P 500"))
     assert "The full manual: every button and chart" in [e.label for e in at.expander]

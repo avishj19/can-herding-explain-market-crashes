@@ -112,16 +112,16 @@ def steps_html(spx_r, first_counts):
                    f"<g fill='{p['MIXC']['herding']}'>{ants}</g><path d='M70 43 Q100 20 130 43' fill='none' "
                    f"stroke='{p['ACCENT']}' stroke-dasharray='3 3'/>"),
         "Ants copy each other when picking food. Our copying rule matches a famous math formula for them.") + card.format(
-        "02 · BUILD", "Careful buyers and copycats",
+        "02 · BUILD", "Value traders and trend chasers",
         svg("Value traders (blue) and trend chasers, optimists filled and pessimists hollow (orange)", dots),
         f"{CROWD_TRADERS} traders. Each one switches to whichever style is making more money.") + card.format(
-        "03 · COMPARE", "Against the real market",
+        "03 · COMPARE", "Against the S&amp;P 500",
         svg("How rare big days are: the S&P 500's fat tail against a bell curve's",
                    f"<path d='{_loglog_path(grid, ex.bell_tail(grid))}' fill='none' stroke='{bell}' stroke-width='2' "
                    f"stroke-dasharray='3 3'/><path d='{_loglog_path(tx, ty)}' fill='none' stroke='{real}' "
                    f"stroke-width='2'/><text x='150' y='20' fill='{real}' font-size='10'>S&amp;P 500</text>"
                    f"<text x='96' y='80' fill='{bell}' font-size='10'>bell curve</text>"),
-        "Huge days, groups of wild days, and how long between crashes.") + "</div>"
+        "Big days, bursts of wild days, and how long between crashes.") + "</div>"
 
 
 HERO_CSS = """<style>
@@ -179,18 +179,18 @@ def evidence_rows(spx, spx_r, nums, mixes):
     closest = ex.closest_mix(spx, med)
     last = lambda r: None if r is None else [abs(float(v)) for v in np.asarray(r)[-240:]]
     n = len(nums["recipe"]["seeds"])
-    return [("Real market", "the S&P 500 (500 big US companies), since 1950", last(spx_r), spx["tail"], spx["kurtosis"],
+    return [("S&P 500", "the 500 biggest US companies' stocks, since 1950", last(spx_r), spx["tail"], spx["kurtosis"],
              spx["memory"], "target"),
-            ("Pretend market, with copying", f"middle value of {n} runs of our model", last(mixes.get("herding", (None,))[0]),
+            ("Model, with herding", f"middle value of {n} simulated histories", last(mixes.get("herding", (None,))[0]),
              *med["herding"].values(), "yes" if closest == "herding" else "no"),
-            ("Pretend market, no copying", f"only careful buyers · middle of {n} runs", last(mixes.get("fundamentalists", (None,))[0]),
+            ("Model, value traders only", f"no herding · middle of {n} simulated histories", last(mixes.get("fundamentalists", (None,))[0]),
              *med["fundamentalists"].values(), "yes" if closest == "fundamentalists" else "no")]
 
 
 def evidence_html(rows):
     p = c.pal()
-    color = {"Real market": p["REAL"], "Pretend market, with copying": p["MIXC"]["herding"],
-             "Pretend market, no copying": p["MIXC"]["fundamentalists"]}
+    color = {"S&P 500": p["REAL"], "Model, with herding": p["MIXC"]["herding"],
+             "Model, value traders only": p["MIXC"]["fundamentalists"]}
     word = {"target": "<span class='tag'>the real one</span>", "yes": "<span class='tag up'>✓ yes</span>",
             "no": "<span class='tag dn'>✗ no</span>"}
     body = "".join(
@@ -200,16 +200,16 @@ def evidence_html(rows):
         f"<td><span class='num'>{mem:.2f}</span></td><td>{word[v]}</td></tr>"
         for name, note, moves, tail, kurt, mem, v in rows)
     lo, hi = ex.PROPOSAL_TAIL
-    return (f"<div class='card'><div class='ch'>Real market vs pretend markets<span class='muted' style='font-size:.8rem'>"
+    return (f"<div class='card'><div class='ch'>The S&amp;P 500 vs the model<span class='muted' style='font-size:.8rem'>"
             f"how much the price moved each day</span></div><table class='ev'><thead><tr><th></th><th>Daily ups and downs</th>"
-            f"<th><span class='t' title='How often huge days happen. Lower = more huge days. Real markets score about 3; "
-            f"plain random noise about 6. (Experts: the tail exponent.)'>Huge days</span></th>"
-            f"<th><span class='t' title='How extreme the most extreme days are. 0 means plain random noise. (Experts: excess "
-            f"kurtosis.)'>Extremes</span></th>"
-            f"<th><span class='t' title='Do wild days come in groups? 0 means no; above 0 means a wild day is often followed "
-            f"by more. (Experts: memory of wild days.)'>Groups</span></th><th>Looks real?</th></tr></thead>"
+            f"<th><span class='t' title='How common big days are (lower = more big days). The S&amp;P 500 scores about 3; "
+            f"a bell curve about 6.'>Tail exponent</span></th>"
+            f"<th><span class='t' title='0 for a bell curve; bigger means more very calm and very wild days. "
+            f"(Kurtosis minus 3.)'>Excess kurtosis</span></th>"
+            f"<th><span class='t' title='Do wild days come in bursts? 0 means no; above 0 means a wild day is often followed "
+            f"by more. (Experts: volatility clustering.)'>Bursts</span></th><th>Looks real?</th></tr></thead>"
             f"<tbody>{body}</tbody></table><p class='muted' style='margin:.5rem 0 0;font-size:.8rem'>Hover a column name to "
-            f"see what it means. The proposal's target for huge days: {lo} to {hi}.</p></div>")
+            f"see what it means. The proposal's target for the tail exponent: {lo} to {hi}.</p></div>")
 
 
 def wait_bars_html(cc, spx_years):
@@ -217,9 +217,9 @@ def wait_bars_html(cc, spx_years):
     10 times longer): plain random noise (a bell curve), our copying market, and real life. The numbers are
     explore.crash_check's (the same as the Checks page)."""
     p = c.pal()
-    rows = [("Plain random noise", cc["bm_bell"], f"10{_power(cc['bm_bell'])} years", p["BELL"]),
-            ("Our copying market", cc["bm_model"], f"{cc['bm_model']:,.0f} years", p["MIXC"]["herding"]),
-            ("Real life", spx_years, f"{spx_years:.0f} years", p["REAL"])]
+    rows = [("Bell curve", cc["bm_bell"], f"10{_power(cc['bm_bell'])} years", p["BELL"]),
+            ("The model, with herding", cc["bm_model"], f"{cc['bm_model']:,.0f} years", p["MIXC"]["herding"]),
+            ("S&P 500", spx_years, f"{spx_years:.0f} years", p["REAL"])]
     top = math.log10(cc["bm_bell"])
     bars = "".join(f"<div class='wait'><span>{name}</span><div class='track'><div class='fillb' style='width:"
                    f"{max(2.0, math.log10(v) / top * 100):.1f}%;background:{col}'></div></div><b class='num'>{text}</b></div>"
@@ -227,7 +227,7 @@ def wait_bars_html(cc, spx_years):
     return (f"<div class='card'><div class='ch'>How long until a crash like 19 October 1987?"
             f"<span class='tag'>the biggest one-day fall since 1950</span></div>{bars}"
             f"<p class='muted' style='margin:.4rem 0 0;font-size:.8rem'>10{_power(cc['bm_bell'])} years is a 1 with "
-            f"{math.floor(top)} zeros: far longer than the universe has existed. Copying brings it down to centuries. "
+            f"{math.floor(top)} zeros: far longer than the universe has existed. Herding brings it down to centuries. "
             f"(The bars are on a log scale: each step is 10 times longer.) {c.wait_range(cc).capitalize()}.</p></div>")
 
 
@@ -238,7 +238,7 @@ def page():
     cc = ex.crash_check(nums, spx_r.values)
     start_hero(cc, spx["days"])      # the experiment: slider, two chart tabs and the replay (web/start_hero)
 
-    st.html("<div class='sec'><b>01</b>DOES OUR PRETEND MARKET LOOK REAL?</div>")
+    st.html("<div class='sec'><b>01</b>DOES THE MODEL LOOK LIKE THE S&amp;P 500?</div>")
     run = c.default_run()
     a, b = st.columns([1.55, 1], gap="medium")
     a.html(evidence_html(evidence_rows(spx, spx_r.values, nums, c.run_mixes(**run))))

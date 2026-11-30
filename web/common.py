@@ -20,6 +20,8 @@ plain sans font at full size, and every "how to read this" note is marked as suc
 Smoothness: no line is drawn with more than about 1,500 points (explore.thin_indices keeps every
 crash and spike), and controls that only change a chart rerun just that chart (st.fragment).
 """
+import base64
+import json
 import re
 import threading
 import time
@@ -48,6 +50,7 @@ PALETTES = {
                  UP_FILL="rgba(95,175,138,0.10)", HERD_FILL="rgba(211,162,193,0.10)",
                  TEMPLATE="plotly_dark", BUTTON="#E6E7ED", BUTTON_TEXT="#020203", CHIP_TEXT="#000000",
                  ACCENT="#FFA028", PANEL="#0B0B0E", LINE="#2C2E34", BLUE="#8C9DBD",
+                 NAV="#9CCBFF",   # the side rail only: the open page and the hover glow (Avish chose light blue, 29 Nov)
                  MIXC=dict(fundamentalists="#7F9BC4", chartists="#C98A5E", herding="#D3A2C1"),
                  PICK=["#F2F2F5", "#F0E442", "#4FD1C5", "#FF9F7F", "#C084FC", "#93C5FD"]),
 }
@@ -55,6 +58,9 @@ PALETTES = {
 # readers who can't tell two of the colors apart. Same order as PICK.
 PICK_DASH = ["solid", "dash", "dot", "dashdot", "longdash", "longdashdot"]
 MAX_POINTS = 1500
+# the HerdCast logo (web/logo.svg, Avish's design) for the top of the side rail. SITE_SCRIPT puts it in the page as a
+# real SVG: as a CSS background image its stripe wave did not visibly play (29 Nov)
+LOGO_SVG = (Path(__file__).parent / "logo.svg").read_text()
 TEST_PROGRAM = "Test program"     # the hands-on page's name (app.py, the button under the tape)
 PLOT_CONFIG = {"displayModeBar": False, "displaylogo": False}   # no toolbar: drag to zoom, double-click resets
 
@@ -94,29 +100,38 @@ def __getattr__(name):
 SITE_SCRIPT = """<script>
 (function () {
   const doc = window.document;
-  // The number tick (dashboard redesign, 29 Nov 2026), in the style of a trading terminal: a number named with
-  // data-k that changes between two redraws scrambles its digits for about 0.4 s, then shows the real value with a
-  // short flash (green if it went up, red if down). Clicking any .num ticks it once. Only the drawing changes: the
-  // text it settles on is always the page's own. Off for visitors who ask for reduced motion.
+  // The number tick (dashboard redesign, 29 Nov 2026; calmed the same day, Avish: "make it smooth"): a number named
+  // with data-k that changes between two redraws slides from its old value to the new one in 0.35 s, then gets a short
+  // gray highlight. No random digits (a screenshot mid-tick showed made-up numbers) and no green/red (those mean the
+  // price rose or fell). Clicking any .num highlights it. The text it settles on is always the page's own. Off for
+  // visitors who ask for reduced motion.
   if (!window.__numTick) {
     window.__numTick = true;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const seen = {};
-    function tick(el, dir) {
-      const text = el.dataset.final || el.textContent;
-      el.dataset.final = text;
+    // the first number in a text, split so it can be redrawn with the same words around it ("▼ 1.82%", "−9.9 sd")
+    const NUM = /^(.*?)([−-]?)([0-9][0-9,]*(?:[.][0-9]+)?)(.*)$/s;
+    const value = m => (m[2] ? -1 : 1) * parseFloat(m[3].replace(/,/g, ""));
+    function highlight(el) {
+      el.classList.remove("t-up", "t-dn", "t-eq"); void el.offsetWidth; el.classList.add("t-eq");
+      clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove("t-eq"), 650);
+    }
+    function tick(el, before) {
       if (still || el._t) return;
-      let f = 0;
-      el._t = setInterval(() => {
-        f += 1;
-        el.textContent = f < 9 ? text.replace(/[0-9]/g, () => Math.floor(Math.random() * 10)) : text;
-        if (f >= 9) {
-          clearInterval(el._t); el._t = null;
-          el.classList.remove("t-up", "t-dn", "t-eq"); void el.offsetWidth;
-          el.classList.add(dir > 0 ? "t-up" : dir < 0 ? "t-dn" : "t-eq");
-          setTimeout(() => el.classList.remove("t-up", "t-dn", "t-eq"), 700);
-        }
-      }, 45);
+      const text = el.textContent, m = text.match(NUM), b = before !== undefined && before.match(NUM);
+      if (m && b && value(b) !== value(m)) {
+        const from = value(b), to = value(m), dec = (m[3].split(".")[1] || "").length, minus = m[2] || "−", t0 = performance.now();
+        // the real value is always there after 0.4 s, even if the browser pauses animation frames (a hidden window)
+        el._f = setTimeout(() => { cancelAnimationFrame(el._t); el.textContent = text; el._t = null; }, 400);
+        (function f(t) { const k = Math.min(1, (t - t0) / 350), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e;
+          if (k < 1) {
+            el.textContent = m[1] + (v < 0 ? minus : "") + Math.abs(v).toLocaleString("en-US", {minimumFractionDigits: dec,
+              maximumFractionDigits: dec, useGrouping: m[3].includes(",")}) + m[4];
+            el._t = requestAnimationFrame(f);
+          } else { clearTimeout(el._f); el.textContent = text; el._t = null; }
+        })(t0);
+      }
+      highlight(el);
     }
     function scan() {
       doc.querySelectorAll("[data-k]").forEach(el => {
@@ -124,8 +139,7 @@ SITE_SCRIPT = """<script>
         const text = el.textContent, key = el.dataset.k, before = seen[key];
         seen[key] = text;
         if (before === undefined || before === text) return;
-        const a = parseFloat(before.replace(/[^0-9.\-]/g, "")), b = parseFloat(text.replace(/[^0-9.\-]/g, ""));
-        tick(el, isNaN(a) || isNaN(b) ? 0 : Math.sign(b - a));
+        tick(el, before);
       });
     }
     let timer = null;
@@ -133,7 +147,7 @@ SITE_SCRIPT = """<script>
       .observe(doc.body, {childList: true, subtree: true, characterData: true});
     doc.addEventListener("click", ev => {
       const n = ev.target.closest && ev.target.closest(".num");
-      if (n) tick(n, 0);
+      if (n && !still) highlight(n);
     }, true);
     // The mock-up's motion (dashboard.html), site-wide: a soft glow under the mouse on cards, a thin orange line
     // that shows how far down the page you are, Start's sections fading in as they come into view, and their
@@ -196,8 +210,14 @@ SITE_SCRIPT = """<script>
       el.scrollIntoView({behavior: 'smooth', block: 'start'});
     }, true);
   }
+  // the HerdCast logo at the top of the side rail (put back whenever Streamlit redraws the rail)
+  (function logo() {
+    const h = doc.querySelector('[data-testid="stSidebarHeader"]');
+    if (h && !h.querySelector(".hc-logo")) { const w = doc.createElement("div"); w.className = "hc-logo"; w.innerHTML = __LOGO__; h.prepend(w); }
+    if (!window.__logoObs) { window.__logoObs = new MutationObserver(logo); window.__logoObs.observe(doc.body, {childList: true, subtree: true}); }
+  })();
 })();
-</script>"""
+</script>""".replace("__LOGO__", json.dumps(LOGO_SVG).replace("<", "\\u003c"))   # no raw tags inside the script
 
 
 def nav_numbers(paths=()):
@@ -237,7 +257,7 @@ def cta_links(page_title):
 def css(paths=()):
     """The page-wide style sheet (see setup)."""
     p = pal()
-    a, line, chip = p["ACCENT"], p["LINE"], p["CHIP_TEXT"]
+    a, line, chip, nav = p["ACCENT"], p["LINE"], p["CHIP_TEXT"], p["NAV"]
     return f"""<style>
     @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
     .block-container {{padding-top: 3.6rem; padding-bottom: 4rem; max-width: 1280px}}
@@ -277,15 +297,26 @@ def css(paths=()):
     [data-testid="stSidebarHeader"] {{justify-content: center; padding: 14px 0 6px !important; height: auto !important;
         flex-direction: column; align-items: center; gap: 5px}}
     [data-testid="stSidebarHeader"]::after {{content: "HerdCast"; font: 700 10.5px {MONO}; letter-spacing: .04em; color: {a}}}
-    [data-testid="stSidebarHeader"]::before {{content: "H"; display: grid; place-items: center; width: 38px; height: 38px;
-        border-radius: 11px; background: {a}; color: {chip}; font: 700 16px {MONO}}}
-    [data-testid="stSidebarNavItems"] {{padding: 6px 10px !important}}
+    .hc-logo svg {{display: block; width: 38px; height: 40px}}
+    /* the wrapper's own 20px side padding squeezed each link to 35px, narrower than its label; with 2px + 2px
+       each link is 88px, wide enough for "Test program" on one line */
+    [data-testid="stSidebarContent"] {{padding-left: 2px !important; padding-right: 2px !important}}
+    [data-testid="stSidebarNavItems"] {{padding: 6px 2px !important}}
     [data-testid="stSidebarNavLink"] {{flex-direction: column !important; align-items: center !important; gap: 3px !important;
-        padding: 9px 2px 7px !important; border-radius: 12px !important; height: auto !important; margin: 2px 0 !important}}
+        padding: 9px 2px 7px !important; border-radius: 12px !important; height: auto !important; margin: 2px 0 !important;
+        width: 100% !important; border: 1px solid transparent; transition: box-shadow .25s ease, background .25s ease, border-color .25s ease}}
+    /* about to click: a soft light-blue glow */
+    [data-testid="stSidebarNavLink"]:hover {{background: rgba(156,203,255,.06) !important; border-color: rgba(156,203,255,.35);
+        box-shadow: 0 0 14px rgba(156,203,255,.28)}}
+    [data-testid="stSidebarNavLink"]:hover [data-testid="stIconMaterial"] {{color: {nav} !important}}
     [data-testid="stSidebarNavLink"] p {{font-size: .78rem !important; text-align: center; line-height: 1.2; white-space: normal}}
+    [data-testid="stSidebarNavLink"] [data-testid="stMarkdownContainer"] {{width: 100%; text-align: center}}
     [data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] {{font-size: 1.35rem !important}}
-    [data-testid="stSidebarNavLink"][aria-current="page"] {{background: #121216 !important; box-shadow: inset 3px 0 0 {a}}}
-    [data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] {{color: {a} !important}}
+    /* the open page: a light-blue outline (a 3px stripe on the left bent into a crescent on the rounded corners) */
+    [data-testid="stSidebarNavLink"][aria-current="page"] {{background: rgba(156,203,255,.10) !important; border-color: {nav}}}
+    [data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"],
+    [data-testid="stSidebarNavLink"][aria-current="page"] p {{color: {nav} !important}}
+    @media (prefers-reduced-motion: reduce) {{[data-testid="stSidebarNavLink"] {{transition: none}}}}
     /* control labels: amber monospace, but in normal case so they read like a sentence and Greek
        letters stay themselves (uppercase turned ε into Ε) */
     [data-testid="stWidgetLabel"] p {{font-family: {MONO}; font-size: .82rem !important; letter-spacing: .02em;
