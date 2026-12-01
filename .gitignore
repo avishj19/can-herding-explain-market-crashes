@@ -24,3 +24,6 @@ docs/redesign/figs/
 # testing_checks/: regenerable result caches (run.py remakes them)
 testing_checks/**/*.pkl
 testing_checks/**/__pycache__/
+
+# my internal demo notes (local only)
+docs/demo_pitch.md
