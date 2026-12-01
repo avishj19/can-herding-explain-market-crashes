@@ -1,5 +1,7 @@
 # Can Herding Explain Market Crashes?
 
+**Live site: https://herding-crashes.streamlit.app** (the first visit after a quiet spell takes about a minute while the server wakes up)
+
 A CMU 02-120 (Programming for Scientists, Fall 2026) final project.
 
 Real stock markets crash far more often than a bell curve allows: under a bell
